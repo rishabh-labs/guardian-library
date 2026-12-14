@@ -88,6 +88,18 @@ SEARCH_MAX_PAGES = int(os.environ.get("SEARCH_MAX_PAGES", "3"))
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 ANALYSIS_MODEL = os.environ.get("ANALYSIS_MODEL", "claude-sonnet-5")
 
+# Video summaries. A fund manager interview is the thing this library exists
+# for, so it goes to the strongest model rather than the cheapest: the
+# transcript is long, the reasoning is nested (which point belongs in Macro
+# and which in Earnings), and a summary nobody trusts is worth nothing.
+VIDEO_SUMMARY_MODEL = os.environ.get("VIDEO_SUMMARY_MODEL", "claude-opus-5-5")
+
+# A whole structured summary runs to a few thousand tokens. The headroom is
+# so a long interview with many sectors and companies is never cut off
+# mid-JSON - which would fail the parse and lose the whole call.
+VIDEO_SUMMARY_MAX_TOKENS = int(
+    os.environ.get("VIDEO_SUMMARY_MAX_TOKENS", "16000"))
+
 # Promo-vs-research sorting is a small judgement call on a title and blurb, so
 # it runs on a cheaper model than the summaries and only on ambiguous cases.
 CLASSIFY_MODEL = os.environ.get("CLASSIFY_MODEL", "claude-haiku-4-5")

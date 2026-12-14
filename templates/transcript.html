@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Transcript — {{ item.title[:50] }}{% endblock %}
+
+{# Portal only. Here so that "the whole transcript was pulled" is something you
+   can check rather than take on trust - which matters, because the bug this
+   replaced was a silent truncation nobody could see. #}
+
+{% block content %}
+<p class="crumb"><a href="{{ url_for('video_summary_page', item_id=item.id) }}">← Summary</a></p>
+
+<h1 class="t-head">{{ item.title }}</h1>
+
+{% if t %}
+  <div class="t-facts">
+    <span><b>{{ '{:,}'.format(t.chars) }}</b> characters</span>
+    <span><b>{{ '{:,}'.format(t.bytes) }}</b> UTF-8 bytes</span>
+    <span><b>{{ t.lang }}</b>{% if t.generated %} (auto){% endif %}</span>
+    <span class="{{ 'ok' if t.complete else 'bad' }}">
+      <b>{{ '%.0f'|format(t.coverage * 100) }}%</b> of the video
+    </span>
+    {% if t.tracks_seen > 1 %}<span>{{ t.tracks_seen }} tracks offered</span>{% endif %}
+  </div>
+
+  {% if t.bytes > 180000 %}
+    <p class="notebox">At {{ '{:,}'.format(t.bytes) }} bytes this transcript is
+      past the 180,000-byte cap the original portal applied, which would have
+      discarded the last
+      <b>{{ '%.0f'|format((t.bytes - 180000) / t.bytes * 100) }}%</b> of it
+      before the model read a word. Nothing is cut here.</p>
+  {% endif %}
+
+  {% if not t.complete %}
+    <p class="warnbox">The captions stop at
+      {{ t.last_caption_secs // 60 }}m{{ '%02d'|format(t.last_caption_secs % 60) }}
+      of a {{ (item.duration_secs or 0) // 60 }}-minute video. That is YouTube's
+      doing, not ours — there is no more to fetch.</p>
+  {% endif %}
+
+  {% if t.text %}
+  <pre class="t-body">{{ t.text }}</pre>
+  {% else %}
+  <p class="quiet">The words aren't kept once the summary is written: the
+  database is published in a public repository, and a transcript is someone
+  else's speech verbatim. The measurements above are what was read.
+  Summarising again fetches the transcript afresh.</p>
+  {% endif %}
+{% else %}
+  <p class="quiet">No transcript has been fetched for this video yet.</p>
+{% endif %}
+
+{% endblock %}

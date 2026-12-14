@@ -95,6 +95,51 @@ CREATE TABLE IF NOT EXISTS runs (
     sources_fail  INTEGER NOT NULL DEFAULT 0,
     detail        TEXT NOT NULL DEFAULT ''
 );
+
+-- What was actually said in a video. Kept whole: the portal this was ported
+-- from cut transcripts to 180,000 UTF-8 bytes to fit a 256 KiB document
+-- limit, which silently threw away a third of every long Hindi interview.
+-- SQLite has no such limit, so nothing is cut here. 'coverage' is the last
+-- caption's end time over the video's length - the reading that distinguishes
+-- a transcript of the whole interview from one whose captions stopped early.
+CREATE TABLE IF NOT EXISTS transcripts (
+    item_id       INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    text          TEXT NOT NULL DEFAULT '',
+    lang          TEXT NOT NULL DEFAULT '',
+    generated     INTEGER NOT NULL DEFAULT 0,  -- machine-made captions
+    chars         INTEGER NOT NULL DEFAULT 0,
+    bytes         INTEGER NOT NULL DEFAULT 0,
+    coverage      REAL    NOT NULL DEFAULT 0,  -- 0..1 of the video's length
+    last_caption_secs INTEGER NOT NULL DEFAULT 0,
+    complete      INTEGER NOT NULL DEFAULT 0,
+    tracks_seen   INTEGER NOT NULL DEFAULT 0,  -- how many tracks were offered
+    fetched_at    TEXT NOT NULL,
+    error         TEXT NOT NULL DEFAULT ''
+);
+
+-- The structured read of a video, in the shape Sarthak's portal settled on
+-- after many rounds. The nested sections live in one JSON payload rather than
+-- twenty columns; the few fields worth filtering and sorting on are lifted
+-- out beside it. 'parts' records how many model calls it took, which is 1 for
+-- everything in this library and only climbs for something extraordinary.
+CREATE TABLE IF NOT EXISTS video_summaries (
+    item_id       INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL,   -- pending | done | failed | no_transcript
+    payload       TEXT NOT NULL DEFAULT '{}',  -- the whole v2 summary as JSON
+    headline      TEXT NOT NULL DEFAULT '',
+    stance        TEXT NOT NULL DEFAULT '',  -- constructive | neutral | cautious
+    manager       TEXT NOT NULL DEFAULT '',
+    amc           TEXT NOT NULL DEFAULT '',
+    transcript_chars INTEGER NOT NULL DEFAULT 0,
+    transcript_complete INTEGER NOT NULL DEFAULT 0,
+    parts         INTEGER NOT NULL DEFAULT 1,
+    model         TEXT NOT NULL DEFAULT '',
+    error         TEXT NOT NULL DEFAULT '',
+    created_at    TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_video_summaries_status
+    ON video_summaries(status);
 """
 
 
@@ -346,8 +391,14 @@ def scrub_secrets():
 
     conn = connect()
     conn.isolation_level = None
-    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    # VACUUM first, then checkpoint - the order matters. In WAL mode VACUUM
+    # writes the clean copy into the -wal file, and the main file (the one git
+    # commits) keeps the old pages, secret included, until a checkpoint copies
+    # the clean pages over them. The other way round left the key sitting in
+    # the committed file whenever another connection was still open to stop
+    # SQLite checkpointing on its own at close.
     conn.execute("VACUUM")
+    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     conn.close()
     return changed
 

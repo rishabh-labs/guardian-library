@@ -18,7 +18,10 @@ import classify
 import collectors
 import config
 import db
+import providers
+import transcript
 import uploads_store
+import video_summary
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -229,6 +232,11 @@ def shelf(bucket):
         nl_summaries=db.recent_newsletter_summaries(6),
         nl_counts=db.newsletter_counts(),
         insights=db.insights_for([i['id'] for i in items]),
+        # Status only, not the whole read: 122 full summaries would add
+        # half a megabyte to a shelf page for something almost nobody
+        # expands. The card shows the headline and links to the rest.
+        summaries=video_summary.get_many([i['id'] for i in items]),
+        can_summarise=providers.available()[0],
         recent_insights=db.recent_insights(6),
         total_insights=db.total_insights(),
         # Kept as strings so they can be splatted straight back into url_for.
@@ -404,6 +412,84 @@ def login():
             return redirect(nxt or url_for("index"))
         flash("Wrong password.", "error")
     return render_template("login.html")
+
+
+# ----------------------------------------------------------- video summaries
+
+def _shelf_of(item):
+    """Which shelf a video sits on, for the back link on its summary page."""
+    conn = db.connect()
+    row = conn.execute("SELECT bucket FROM funds WHERE id = ?",
+                       (item["fund_id"],)).fetchone()
+    conn.close()
+    bucket = row["bucket"] if row else "strategies"
+    for key, _label, _blurb in config.BUCKETS:
+        if bucket in config.buckets_for(key):
+            return key
+    return config.BUCKETS[0][0]
+
+
+def _shelf_label(key):
+    for name, label, _blurb in config.BUCKETS:
+        if name == key:
+            return label
+    return "Library"
+
+
+@app.get("/video/<int:item_id>")
+def video_summary_page(item_id):
+    """The structured read of one interview.
+
+    A page of its own because this is what gets sent to a colleague: the URL
+    is the summary. It is also what makes the published copy work - a static
+    host has no database, so each summary has to be its own file.
+    """
+    item = db.get_item(item_id)
+    if not item:
+        return redirect(url_for("index"))
+    row = video_summary.get(item_id)
+    if not row or row["status"] != "done":
+        return redirect(item["url"] if config.STATIC_EXPORT
+                        else url_for("shelf", bucket=_shelf_of(item)))
+    shelf_key = _shelf_of(item)
+    return render_template(
+        "video.html",
+        item=item, row=row, s=row["summary"],
+        tones=video_summary.READ_TONE,
+        shelf=shelf_key, shelf_label=_shelf_label(shelf_key),
+        last_run=db.last_run())
+
+
+@app.get("/video/<int:item_id>/transcript")
+def video_transcript(item_id):
+    """What was actually said, so "the whole transcript" can be checked."""
+    item = db.get_item(item_id)
+    if not item:
+        return redirect(url_for("index"))
+    return render_template("transcript.html", item=item,
+                           t=transcript.get(item_id), last_run=db.last_run())
+
+
+@app.post("/item/<int:item_id>/summarise")
+def summarise_video(item_id):
+    """Summarise one video on demand - the Summarize button."""
+    ok, why = providers.available()
+    if not ok:
+        return jsonify(error=why), 400
+    item = db.get_item(item_id)
+    if not item:
+        return jsonify(error="no such item"), 404
+    redo = bool((request.json or {}).get("redo"))
+    try:
+        status = video_summary.summarise_item(item, refetch=redo)
+    except transcript.Blocked as exc:
+        return jsonify(error=str(exc)), 429
+    row = video_summary.get(item_id)
+    if status != "done":
+        return jsonify(status=status,
+                       error=(row or {}).get("error") or status), 400
+    return jsonify(status="done", headline=row["headline"],
+                   url=url_for("video_summary_page", item_id=item_id))
 
 
 @app.get("/logout")

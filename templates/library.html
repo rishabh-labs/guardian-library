@@ -194,12 +194,24 @@
                  {% if not cfg.STATIC_EXPORT %}onclick="markSeen({{ it.id }})"{% endif %}>{{ it.title }}</a>
             {% endif %}
           </h3>
-          {% if it.summary %}<div class="sum">{{ it.summary[:180] }}{% if it.summary|length > 180 %}…{% endif %}</div>{% endif %}
+          {% set vsum = summaries.get(it.id) %}
+          {% if vsum and vsum.status == 'done' and vsum.headline %}
+            {# Our own read of the interview, which beats YouTube's blurb. #}
+            <a class="vsum {{ vsum.stance }}" href="{{ url_for('video_summary_page', item_id=it.id) }}">
+              {{ vsum.headline }}
+              {%- if not vsum.transcript_complete %}
+                <span class="part" title="The captions for this video stop before the end">partial captions</span>
+              {% endif %}
+            </a>
+          {% elif it.summary %}<div class="sum">{{ it.summary[:180] }}{% if it.summary|length > 180 %}…{% endif %}</div>{% endif %}
           <div class="meta">
             {% if it.author %}<span>{{ it.author }}</span>{% endif %}
             <span>{{ it.published_at | when }}</span>
           </div>
           <div class="foot">
+            {% if cfg.STATIC_EXPORT and vsum and vsum.status == 'done' %}
+              <a class="btn ghost sm" href="{{ url_for('video_summary_page', item_id=it.id) }}">Summary</a>
+            {% endif %}
             {% if not cfg.STATIC_EXPORT %}
             <button class="star {{ 'on' if it.starred }}"
                     onclick="toggleStar(this, {{ it.id }})"
@@ -212,6 +224,20 @@
                       title="{{ it.classify_why or 'no reason recorded' }}">
                 {{ 'Not promo' if it.content_type == 'promo' else 'Mark promo' }}
               </button>
+            {% endif %}
+            {% if it.kind == 'video' and not it.url.startswith('/media/') %}
+              {% if vsum and vsum.status == 'done' %}
+                <a class="btn ghost sm" href="{{ url_for('video_summary_page', item_id=it.id) }}">Summary</a>
+              {% elif can_summarise %}
+                <button class="btn ghost sm" onclick="summariseVideo({{ it.id }}, this)"
+                        title="Read the transcript and write up what was said">Summarize</button>
+              {% else %}
+                <button class="btn ghost sm" disabled
+                        title="No summariser is configured yet - see the Analysis tab">Summarize</button>
+              {% endif %}
+              {% if vsum and vsum.status in ('failed', 'no_transcript') %}
+                <span class="quiet sm" title="{{ vsum.error }}">{{ 'no captions' if vsum.status == 'no_transcript' else 'summary failed' }}</span>
+              {% endif %}
             {% endif %}
             <div style="flex:1"></div>
             {{ insight_block(it.id, insights.get(it.id, [])) }}
@@ -345,6 +371,29 @@ function reclassify(id, btn) {
   post('/item/' + id + '/reclassify',
        {content_type: toPromo ? 'promo' : 'research'})
     .then(() => location.reload());
+}
+/* Reading a 90-minute transcript and writing it up takes the best part of a
+   minute, so the button says so rather than looking stuck. */
+function summariseVideo(id, btn) {
+  const was = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Reading\u2026';
+  fetch('/item/' + id + '/summarise', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({})
+  }).then(r => r.json().then(d => ({ok: r.ok, d})))
+    .then(({ok, d}) => {
+      if (ok && d.status === 'done') { location.href = d.url; return; }
+      btn.textContent = was;
+      btn.disabled = false;
+      alert(d.error || 'That did not work.');
+    })
+    .catch(() => {
+      btn.textContent = was;
+      btn.disabled = false;
+      alert('The request did not get through.');
+    });
 }
 </script>
 {% endblock %}

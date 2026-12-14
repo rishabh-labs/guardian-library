@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title[:60] }} — Guardian Library{% endblock %}
+
+{#
+  The structured read of one interview, laid out in the order Sarthak's portal
+  settled on: bottom line, cap view, context, then the three reads, then
+  sectors, companies and the close. Its own page rather than a panel on the
+  shelf, because this is the thing worth sending to a colleague - the URL is
+  the summary.
+#}
+
+{% macro read_chip(label, section) -%}
+  {% set tone = tones.get(section.read, '') %}
+  <span class="read {{ tone }}">{{ label }}{% if section.read %} · {{ section.read }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro points(section) -%}
+  {% if section.points %}
+    <ul class="pts">{% for p in section.points %}<li>{{ p }}</li>{% endfor %}</ul>
+  {% else %}
+    <p class="quiet none">Not discussed.</p>
+  {% endif %}
+{%- endmacro %}
+
+{% block content %}
+<p class="crumb"><a href="{{ url_for('shelf', bucket=shelf) }}">← {{ shelf_label }}</a></p>
+
+<article class="vs">
+  <header class="vs-head">
+    <div class="meta">
+      <span class="fundname">{{ item.fund_name }}</span>
+      {% if item.duration_secs %}<span class="quiet">{{ item.duration_secs // 60 }}m</span>{% endif %}
+      <span class="quiet">{{ item.published_at | when }}</span>
+      {% if s.interview_date %}<span class="quiet">said {{ s.interview_date }}</span>{% endif %}
+    </div>
+    <h1>{{ item.title }}</h1>
+    <p class="who">
+      {% if s.fund_manager %}<strong>{{ s.fund_manager }}</strong>{% endif %}
+      {%- if s.role %}, {{ s.role }}{% endif %}
+      {%- if s.amc %} · {{ s.amc }}{% endif %}
+      {%- if s.source %} · {{ s.source }}{% endif %}
+    </p>
+    <p class="vs-links">
+      <a class="btn" href="{{ item.url }}" target="_blank" rel="noopener">Watch on YouTube</a>
+      {% if not cfg.STATIC_EXPORT %}
+        <a class="btn ghost" href="{{ url_for('video_transcript', item_id=item.id) }}">Transcript</a>
+        <button class="btn ghost" onclick="resummarise({{ item.id }}, this)">Summarise again</button>
+      {% endif %}
+    </p>
+  </header>
+
+  {# What the whole thing comes down to. #}
+  <section class="bottom {{ s.market_stance }}">
+    <span class="stance">{{ s.market_stance }}</span>
+    <p class="headline">{{ s.headline or 'No headline came back.' }}</p>
+    {% if s.stance_reason %}<p class="why">{{ s.stance_reason }}</p>{% endif %}
+  </section>
+
+  {% if row.transcript_complete == 0 %}
+    {# Said plainly rather than hidden: a summary built on captions that stop
+       early is a summary of part of the interview, and the reader should know
+       which. This is the failure the ported portal never surfaced. #}
+    <p class="warnbox">The captions for this video stop before the end, so this
+      summary covers only the part that was captioned.</p>
+  {% endif %}
+
+  {% set cap = s.cap_view %}
+  {% if cap.large or cap.mid or cap.small or cap.note %}
+    <section class="vs-sec">
+      <h2>Market cap</h2>
+      <div class="caps">
+        {% for label, key in [('Large', 'large'), ('Mid', 'mid'), ('Small', 'small')] %}
+          <span class="cap {{ cap[key] or 'blank' }}">{{ label }}
+            <b>{{ cap[key] or '—' }}</b></span>
+        {% endfor %}
+      </div>
+      {% if cap.note %}<p class="quiet">{{ cap.note }}</p>{% endif %}
+    </section>
+  {% endif %}
+
+  {% if s.intro %}
+    <section class="vs-sec"><h2>Context</h2><p>{{ s.intro }}</p></section>
+  {% endif %}
+
+  <section class="vs-sec">
+    <h2>Macro {{ read_chip('', s.macro) }}</h2>
+    {{ points(s.macro) }}
+  </section>
+
+  <section class="vs-sec">
+    <h2>Earnings {{ read_chip('', s.earnings) }}</h2>
+    {{ points(s.earnings) }}
+  </section>
+
+  <section class="vs-sec">
+    <h2>Valuation {{ read_chip('', s.valuation) }}</h2>
+    {{ points(s.valuation) }}
+  </section>
+
+  {% if s.sectors %}
+    <section class="vs-sec">
+      <h2>Sectors</h2>
+      <ul class="views">
+        {% for x in s.sectors %}
+          <li class="{{ x.view }}">
+            <span class="dot"></span>
+            <b>{{ x.sector }}</b>{% if x.why %} — {{ x.why }}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if s.companies %}
+    <section class="vs-sec">
+      <h2>Companies</h2>
+      <ul class="views">
+        {% for x in s.companies %}
+          <li class="{{ x.view }}">
+            <span class="dot"></span>
+            <b>{{ x.name }}</b>{% if x.why %} — {{ x.why }}{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% set end = s.ending %}
+  {% if end.summary or end.risks or end.changed_view or end.client_talking_point or end.quote %}
+    <section class="vs-sec">
+      <h2>In closing</h2>
+      {% if end.summary %}<p>{{ end.summary }}</p>{% endif %}
+      {% if end.changed_view %}
+        <p class="changed"><b>Changed view:</b> {{ end.changed_view }}</p>
+      {% endif %}
+      {% if end.risks %}
+        <p class="lbl">Risks they flagged</p>
+        <ul class="pts">{% for r in end.risks %}<li>{{ r }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if end.client_talking_point %}
+        <div class="talk">
+          <p class="lbl">For a client</p>
+          <p>{{ end.client_talking_point }}</p>
+        </div>
+      {% endif %}
+      {% if end.quote %}<blockquote>“{{ end.quote }}”</blockquote>{% endif %}
+    </section>
+  {% endif %}
+
+  {% if s.tags %}
+    <p class="tags">{% for t in s.tags %}<span class="chip">{{ t }}</span>{% endfor %}</p>
+  {% endif %}
+
+  <footer class="vs-foot quiet">
+    Read from {{ '{:,}'.format(row.transcript_chars) }} characters of transcript
+    {%- if row.parts > 1 %}, summarised in {{ row.parts }} parts{% endif %}
+    {%- if row.model %} · {{ row.model }}{% endif %}
+    {%- if row.created_at %} · {{ row.created_at[:10] }}{% endif %}.
+    Auto-generated captions mishear names and numbers — check any figure
+    before quoting it.
+  </footer>
+</article>
+
+{% endblock %}
+
+{% block scripts %}
+{% if not cfg.STATIC_EXPORT %}
+<script>
+function resummarise(id, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Summarising…';
+  fetch('/item/' + id + '/summarise', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({redo: true})
+  }).then(r => r.json()).then(d => {
+    if (d.status === 'done') { location.reload(); return; }
+    btn.disabled = false;
+    btn.textContent = 'Summarise again';
+    alert(d.error || 'That did not work.');
+  }).catch(() => {
+    btn.disabled = false;
+    btn.textContent = 'Summarise again';
+    alert('The request did not get through.');
+  });
+}
+</script>
+{% endif %}
+{% endblock %}

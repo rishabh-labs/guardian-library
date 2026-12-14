@@ -56,6 +56,15 @@ def pages():
     for row in db.all_newsletter_ids():
         out.append((f"/newsletter/{row}",
                     os.path.join("newsletter", str(row), "index.html")))
+
+    # One page per summarised video, for the same reason: a static host cannot
+    # run the summariser, so every summary has to exist as a file before the
+    # site is published. Only the finished ones - a page for a video nobody has
+    # summarised yet would be an empty room with a link to it.
+    import video_summary
+    for item_id in video_summary.done_ids(skip_buckets=STATIC_SKIP_BUCKETS):
+        out.append((f"/video/{item_id}",
+                    os.path.join("video", str(item_id), "index.html")))
     return out
 
 
@@ -81,6 +90,8 @@ def build(outdir):
 
     # The database is committed to the repository straight after this runs, so
     # this is the last point at which a stored credential can be caught.
+    import transcript
+    transcript.forget_text()   # public repo: keep summaries, not transcripts
     scrubbed = db.scrub_secrets()
     if scrubbed:
         print(f"  redacted credentials from {scrubbed} stored field(s)")

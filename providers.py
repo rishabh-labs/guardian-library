@@ -13,6 +13,7 @@ The claude_code provider only works on a machine where Claude Code is installed
 and signed in. That means the laptop, not a cloud server - see summarise_worker.py
 for driving a deployed portal from here.
 """
+import glob
 import json
 import logging
 import os
@@ -51,22 +52,35 @@ def find_claude_cli():
     if found:
         return found
 
-    roots = [
-        os.path.join(os.path.expanduser("~"), "AppData", "Roaming", "Claude",
-                     "claude-code"),
-        os.path.join(os.path.expanduser("~"), ".local", "share", "claude-code"),
+    # Where the executable actually sits, by install route. The desktop app
+    # ships its own copy and buries it two levels deeper than the standalone
+    # installer does - under a per-profile directory and then a build hash -
+    # which is why the first cut of this reported "not found" on a machine
+    # that had Claude Code sitting right there.
+    home = os.path.expanduser("~")
+    patterns = [
+        # Desktop app: .../Local/Claude-Data/<profile>/claude-code/<ver>/<hash>/
+        os.path.join(home, "AppData", "Local", "Claude-Data", "*",
+                     "claude-code", "*", "*"),
+        # Standalone installer
+        os.path.join(home, "AppData", "Roaming", "Claude", "claude-code", "*"),
+        os.path.join(home, ".local", "share", "claude-code", "*"),
     ]
     best = None
-    for root in roots:
-        if not os.path.isdir(root):
-            continue
-        for name in os.listdir(root):
+    for pattern in patterns:
+        for folder in glob.glob(pattern):
             for exe in ("claude.exe", "claude"):
-                path = os.path.join(root, name, exe)
-                if os.path.exists(path):
-                    key = _version_key(name)
-                    if best is None or key > best[0]:
-                        best = (key, path)
+                path = os.path.join(folder, exe)
+                if not os.path.exists(path):
+                    continue
+                # The version is the segment that looks like one; on the
+                # desktop app layout that is the parent of the hash folder.
+                key = max((_version_key(part)
+                           for part in path.replace("\\", "/").split("/")
+                           if part[:1].isdigit() and "." in part),
+                          default=(0,))
+                if best is None or key > best[0]:
+                    best = (key, path)
     if best:
         return best[1]
     raise ProviderError(
@@ -76,6 +90,15 @@ def find_claude_cli():
 
 def _version_key(name):
     return tuple(int(p) if p.isdigit() else 0 for p in name.split("."))
+
+
+# The one CLAUDE_* variable that must survive the strip below. A token from
+# "claude setup-token" is how a headless run authenticates against the
+# subscription, and it is named CLAUDE_CODE_OAUTH_TOKEN - so the blanket
+# "drop everything starting with CLAUDE" threw away the credential along with
+# the session noise, and every call came back "not logged in" however
+# correctly the token had been set.
+KEEP_CLAUDE_VARS = {"CLAUDE_CODE_OAUTH_TOKEN"}
 
 
 def _clean_env():
@@ -88,7 +111,8 @@ def _clean_env():
     either way.
     """
     env = {k: v for k, v in os.environ.items()
-           if not k.startswith("CLAUDE") and k != "ANTHROPIC_API_KEY"}
+           if k in KEEP_CLAUDE_VARS
+           or (not k.startswith("CLAUDE") and k != "ANTHROPIC_API_KEY")}
     return env
 
 
@@ -150,6 +174,11 @@ def _explain_failure(proc, envelope=None):
     detail = ""
     if envelope:
         detail = str(envelope.get("result", ""))
+    if not detail and proc.stdout:
+        try:
+            detail = str(json.loads(proc.stdout).get("result", ""))
+        except (json.JSONDecodeError, AttributeError):
+            detail = ""
     if not detail:
         detail = (proc.stderr or proc.stdout or "").strip()[:300]
     if "not logged in" in detail.lower() or "/login" in detail:
@@ -284,6 +313,61 @@ PROVIDERS = {
     "api": summarise_via_api,
     "claude_code": summarise_via_claude_code,
 }
+
+
+# ------------------------------------------------- one prompt, one JSON object
+# The newsletter summariser above forces a tool call on the API path and
+# describes the schema in the prompt on the CLI path - two shapes for one
+# result. A video summary is too nested for that split to be worth keeping,
+# and current models reject a forced tool_choice anyway, so both providers
+# take the prompt as written and hand back the JSON object in the reply. The
+# prompt carries its own schema; see video_summary.SCHEMA.
+
+def _json_via_claude_code(prompt):
+    return _extract_json(_run_claude_code(prompt))
+
+
+def _json_via_api(prompt):
+    """The paid path. Streamed, because a transcript is a long input."""
+    if not config.ANTHROPIC_API_KEY:
+        raise ProviderError("ANTHROPIC_API_KEY is not set")
+    import anthropic
+    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+    try:
+        with client.messages.stream(
+            model=config.VIDEO_SUMMARY_MODEL,
+            max_tokens=config.VIDEO_SUMMARY_MAX_TOKENS,
+            messages=[{"role": "user", "content": prompt}],
+        ) as stream:
+            resp = stream.get_final_message()
+    except Exception as exc:                      # network, auth, rate limit
+        raise ProviderError(f"{type(exc).__name__}: {exc}")
+
+    if getattr(resp, "stop_reason", "") == "refusal":
+        raise ProviderError("the model declined to summarise this transcript")
+    text = "".join(b.text for b in resp.content if b.type == "text")
+    if (getattr(resp, "stop_reason", "") == "max_tokens"
+            and not text.rstrip().endswith("}")):
+        raise ProviderError(
+            "the reply was cut off before the JSON closed; raise "
+            "VIDEO_SUMMARY_MAX_TOKENS")
+    return _extract_json(text)
+
+
+JSON_PROVIDERS = {
+    "api": _json_via_api,
+    "claude_code": _json_via_claude_code,
+}
+
+
+def summarise_json(prompt):
+    """Send one prompt, get back the JSON object in the reply."""
+    fn = JSON_PROVIDERS.get(config.ANALYSIS_PROVIDER)
+    if not fn:
+        raise ProviderError(
+            f"unknown ANALYSIS_PROVIDER {config.ANALYSIS_PROVIDER!r}; "
+            f"expected one of {', '.join(JSON_PROVIDERS)}")
+    return fn(prompt)
 
 
 def summarise(system, context, text, tool_schema):
