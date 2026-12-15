@@ -210,6 +210,12 @@ CLAUDE_CLI_PATH = os.environ.get("CLAUDE_CLI_PATH", "")
 
 # Blank means whatever model Claude Code is currently set to.
 CLAUDE_CLI_MODEL = os.environ.get("CLAUDE_CLI_MODEL", "")
+# The "quick" tier the Manager views page asks for when translating - the
+# spec's Haiku-class model. An alias, so it follows whatever Haiku is current.
+CLAUDE_CLI_QUICK_MODEL = os.environ.get("CLAUDE_CLI_QUICK_MODEL", "haiku")
+# Reading a factsheet or answering across the whole library can think for a
+# while on Opus; five minutes was set for one-video summaries.
+CLAUDE_CLI_PAGE_TIMEOUT = int(os.environ.get("CLAUDE_CLI_PAGE_TIMEOUT", "900"))
 
 # A newsletter takes well under a minute; the ceiling is for a stuck process.
 CLAUDE_CLI_TIMEOUT = int(os.environ.get("CLAUDE_CLI_TIMEOUT", "300"))

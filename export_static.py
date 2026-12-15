@@ -13,6 +13,7 @@ config.STATIC_EXPORT rather than shipped as a button that does nothing.
     python export_static.py --out dir  # somewhere else
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -147,6 +148,8 @@ def build(outdir):
     src = os.path.join(config.BASE_DIR, "static")
     shutil.copytree(src, os.path.join(outdir, "static"))
 
+    written += write_views(outdir)
+
     # Newsletters the team uploaded through GitHub. They are already public -
     # they live in a public repository - so they ship with the site and their
     # links resolve. Private uploads are a different thing entirely and are
@@ -181,6 +184,34 @@ def build(outdir):
 
     print(f"\n{written} page(s) written to {outdir}")
     return 0
+
+
+def write_views(outdir):
+    """The Manager views page, read-only, with its data alongside.
+
+    The page is the same file the portal serves; the bridge script is told it
+    is the published copy (window.GL_STATIC) and reads data.json once instead
+    of polling the portal. Only the published collections go in - summaries,
+    portfolios, checks and the watchlist. Transcripts and translations live in
+    data/private.db and are never read here.
+    """
+    import fm_store
+    page_dir = os.path.join(config.BASE_DIR, "views_page")
+    dest = os.path.join(outdir, "views")
+    os.makedirs(dest, exist_ok=True)
+    shutil.copy2(os.path.join(page_dir, "index.html"),
+                 os.path.join(dest, "index.html"))
+    with open(os.path.join(page_dir, "claude-shim.js"), encoding="utf-8") as fh:
+        shim = fh.read()
+    with open(os.path.join(dest, "claude-shim.js"), "w", encoding="utf-8") as fh:
+        fh.write("window.GL_STATIC = true;\n" + shim)
+    data = {"format": "fund-manager-library", "version": 1,
+            "exportedAt": db.now_iso(), "collections": fm_store.export_public()}
+    with open(os.path.join(dest, "data.json"), "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
+    n = len(data["collections"].get("videos", {}))
+    print(f"  /views/                  -> views/  ({n} summaries)")
+    return 1
 
 
 def main():

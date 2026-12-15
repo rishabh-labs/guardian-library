@@ -1,0 +1,3361 @@
+<!-- Manager views: Sarthak Rastogi's Fund Manager Interview Library (build spec,
+     Appendix A), integrated into the Guardian Library. Changes from the spec are
+     marked in place: the Guardian theme, the shim that backs it with the portal,
+     the transcript cap, local error messages, link-only Add video, and a
+     read-only mode for the published copy. -->
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Manager views — Guardian Library</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap">
+<style>
+:root{
+  --bg:#EDF0F4;--surface:#FFFFFF;--surface-2:#F5F7FA;--ink:#15233A;--muted:#566275;--line:#D4DBE4;
+  --accent:#1D5BA8;--accent-ink:#FFFFFF;--accent-soft:#E2EBF7;
+  --up:#1B7553;--up-soft:#DFF1E8;--flat:#94600A;--flat-soft:#F6EBD5;--down:#AA3245;--down-soft:#F7E1E5;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E151F;--surface:#151F2C;--surface-2:#1A2634;--ink:#E4EAF2;--muted:#97A3B4;--line:#2A3748;
+    --accent:#7DB0F0;--accent-ink:#0E151F;--accent-soft:#1C3050;
+    --up:#5CC89F;--up-soft:#16322A;--flat:#E5AB4E;--flat-soft:#33291A;--down:#F2879A;--down-soft:#3A1E26;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  /* The Guardian Library's own palette (static/style.css), so this reads as
+     part of the site rather than a page dropped into it. */
+  --bg:#0b0e14;--surface:#141924;--surface-2:#0f131b;--ink:#e8edf6;--muted:#8b95a7;--line:#232c3d;
+  --accent:#d8ab5f;--accent-ink:#0b0e14;--accent-soft:rgba(216,171,95,.14);
+  --up:#5fd68a;--up-soft:rgba(95,214,138,.13);--flat:#e5ab4e;--flat-soft:rgba(229,171,78,.13);--down:#ff8a7a;--down-soft:rgba(255,138,122,.13);
+  --serif:"Playfair Display",Georgia,"Times New Roman",serif;
+  color-scheme:dark;
+}
+.glback{display:inline-block;color:var(--accent);text-decoration:none;font-size:.88rem;font-weight:600;margin-bottom:8px}
+.glback:hover{text-decoration:underline}
+/* The published copy is read-only: what needs Claude or saves changes runs on
+   the portal, and the results are published here. */
+html.static [data-tab="add"],html.static [data-tab="transcripts"],html.static [data-tab="ask"],html.static .wadd-panel{display:none!important}
+*,*::before,*::after{box-sizing:inherit}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+a{color:var(--accent)}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 72px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.7rem,3.4vw,2.25rem);line-height:1.12;letter-spacing:-.01em;margin:0}
+.sub{color:var(--muted);margin:6px 0 0;max-width:54ch}
+.tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:3px;max-width:100%;overflow-x:auto}
+.tab{border:0;background:none;color:var(--muted);font-weight:600;font-size:.92rem;padding:8px 14px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--ink)}
+.notice{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--flat);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:.94rem}
+
+/* library */
+.lib{display:grid;grid-template-columns:250px minmax(0,1fr);gap:28px;align-items:start}
+.lib.detail{grid-template-columns:minmax(0,1fr)}
+.lib.detail .filters{display:none}
+@media (max-width:780px){.lib{grid-template-columns:minmax(0,1fr);gap:18px}}
+.filters{display:grid;gap:18px}
+.field label,.flabel{display:block;font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:6px}
+input[type=text],input[type=url],input[type=date],input[type=search],textarea,select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:.95rem}
+textarea{resize:vertical;min-height:200px;line-height:1.5}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 11px;font-size:.85rem;font-weight:600;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,var(--muted));flex:none;display:inline-block}
+.mgrs{display:grid;gap:1px;max-height:min(60vh,520px);overflow:auto;margin:0;padding:0;list-style:none}
+.mgr{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:.93rem}
+.mgr:hover{background:var(--surface)}
+.mgr[aria-pressed="true"]{background:var(--surface);box-shadow:inset 3px 0 0 var(--accent);font-weight:600}
+.mgr .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.mgr-select{display:none}
+@media (max-width:780px){.mgrs{display:none}.mgr-select{display:block}}
+
+.mhead{margin:0 0 16px}
+.mhead h2{font-family:var(--serif);font-weight:600;font-size:1.45rem;margin:0;line-height:1.2}
+.mhead p{margin:2px 0 0;color:var(--muted)}
+.tlabel{font-size:.85rem;font-weight:600;color:var(--muted);margin:12px 0 6px}
+.timeline{display:flex;flex-wrap:wrap;gap:6px}
+.tl{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:.82rem;font-variant-numeric:tabular-nums}
+
+.count{color:var(--muted);font-size:.88rem;margin:0 0 10px}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:5px minmax(0,1fr);width:100%;border:0;background:none;text-align:left;cursor:pointer;padding:0}
+.row + .row{border-top:1px solid var(--line)}
+.row:hover{background:var(--surface-2)}
+.row .bar{background:var(--c)}
+.row .rb{display:block;padding:14px 18px 15px}
+.rmeta{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-size:.86rem;color:var(--muted)}
+.rmeta strong{color:var(--ink);font-weight:600;font-size:.94rem}
+.rmeta .date{margin-left:auto;font-variant-numeric:tabular-nums}
+.rhead{display:block;font-family:var(--serif);font-size:1.08rem;line-height:1.4;margin:5px 0 9px;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:600;padding:2px 8px;border-radius:5px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.chip.st{background:var(--cs);color:var(--c);border-color:transparent}
+.chip .g{font-size:.68rem;color:var(--c)}
+button.chip{cursor:pointer}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:36px 24px;text-align:center}
+.empty h2{font-family:var(--serif);font-weight:600;margin:0 0 6px;font-size:1.3rem}
+.empty p{color:var(--muted);margin:0 auto 16px;max-width:46ch}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:.93rem;padding:9px 16px;border-radius:8px;cursor:pointer;text-decoration:none}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.btn.danger{background:var(--surface);color:var(--down);border-color:var(--line)}
+.btn.danger.armed{background:var(--down);color:var(--surface);border-color:var(--down)}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:600;padding:0;cursor:pointer;text-decoration:underline;font-size:inherit}
+
+/* detail */
+.back{border:0;background:none;color:var(--accent);font-weight:600;padding:4px 0;cursor:pointer;margin-bottom:14px}
+.doc{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dtop{border-top:6px solid var(--c);padding:22px 26px 18px;border-bottom:1px solid var(--line)}
+.dmeta{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--muted);font-size:.9rem;align-items:baseline}
+.dmeta strong{color:var(--ink);font-size:1rem}
+.dtitle{color:var(--muted);margin:6px 0 0;font-size:.92rem}
+.dhead{font-family:var(--serif);font-weight:600;font-size:clamp(1.3rem,2.6vw,1.7rem);line-height:1.28;margin:10px 0 12px;max-width:42ch}
+.stance{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.stance p{margin:0;max-width:70ch}
+.dbody{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+@media (max-width:780px){.dbody{grid-template-columns:minmax(0,1fr)}}
+.dcol{padding:20px 26px}
+.dcol + .dcol{border-left:1px solid var(--line);background:var(--surface-2)}
+@media (max-width:780px){.dcol + .dcol{border-left:0;border-top:1px solid var(--line)}}
+.sec + .sec{margin-top:22px}
+.sec h3{font-size:.95rem;font-weight:700;margin:0 0 8px}
+.sec ul{margin:0;padding-left:1.1em}
+.sec li{margin:0 0 6px;max-width:68ch}
+.sec p{margin:0;max-width:68ch}
+.caps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cap{border-radius:8px;padding:8px 10px;background:var(--cs);color:var(--c)}
+.cap span{display:block;font-size:.78rem;color:var(--muted);font-weight:600}
+.cap b{font-size:.92rem}
+.sectors{display:grid;gap:9px}
+.sector{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 8px;align-items:baseline}
+.sector .g{color:var(--c);font-size:.72rem}
+.sector b{font-weight:600}
+.sector .sv{color:var(--muted);font-weight:400}
+.sector small{grid-column:2;color:var(--muted);font-size:.86rem;line-height:1.45}
+.talk{background:var(--accent-soft);border-radius:10px;padding:14px 16px}
+.talk h3{margin-bottom:4px}
+blockquote{margin:0;font-family:var(--serif);font-size:1.05rem;line-height:1.5;border-left:3px solid var(--line);padding-left:12px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:16px 26px;border-top:1px solid var(--line)}
+.status{color:var(--muted);font-size:.9rem}
+.status.bad{color:var(--down)}
+.editf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px 26px;border-top:1px solid var(--line)}
+@media (max-width:600px){.editf{grid-template-columns:minmax(0,1fr)}}
+.small{font-size:.84rem;color:var(--muted);margin-top:8px}
+
+/* sectioned summary */
+.topgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px 32px;margin-top:16px;align-items:start}
+@media (max-width:780px){.topgrid{grid-template-columns:minmax(0,1fr)}}
+.bl-label{font-size:.85rem;font-weight:600;color:var(--muted);margin:0 0 6px}
+.topgrid .dhead{margin:0 0 12px}
+.cover{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 26px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.cover .lbl{font-size:.85rem;font-weight:600;color:var(--muted);margin-right:4px}
+.jump{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:.84rem;font-weight:600;cursor:pointer}
+.jump:hover:not(:disabled){border-color:var(--accent)}
+.jump:disabled{background:transparent;border-style:dashed;color:var(--muted);font-weight:400;cursor:default}
+.legacy{margin:0;padding:10px 26px;border-bottom:1px solid var(--line);font-size:.88rem;color:var(--muted)}
+.lrow{display:grid;grid-template-columns:190px minmax(0,1fr);gap:8px 32px;padding:22px 26px;scroll-margin-top:12px}
+.lrow + .lrow{border-top:1px solid var(--line)}
+.lrow.end{background:var(--surface-2)}
+.lhead h3{font-family:var(--serif);font-weight:600;font-size:1.15rem;line-height:1.25;margin:0}
+.lhead .chip{margin-top:8px}
+.lbody ul{margin:0;padding-left:1.1em}
+.lbody li{margin:0 0 7px;max-width:70ch}
+.lbody li:last-child{margin-bottom:0}
+.lbody p{margin:0;max-width:70ch}
+.lbody .sub-h{font-size:.9rem;font-weight:700;margin:18px 0 6px}
+.lbody .sub-h:first-child{margin-top:0}
+.lbody .talk{margin-top:18px}
+.lbody .tagrow{margin-top:18px}
+.none{color:var(--muted);font-size:.92rem}
+.items{display:grid;gap:11px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 9px;align-items:baseline}
+.item .g{color:var(--c);font-size:.72rem}
+.item b{font-weight:600}
+.item .sv{color:var(--muted);font-weight:400}
+.item small{grid-column:2;color:var(--muted);font-size:.88rem;line-height:1.45}
+@media (max-width:700px){.lrow{grid-template-columns:minmax(0,1fr);gap:8px;padding:18px 20px}.cover{padding:12px 20px}}
+
+/* watchlist */
+.wtop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:14px}
+.wtop h2{font-family:var(--serif);font-weight:600;font-size:1.35rem;margin:0;line-height:1.2}
+.wtop .sub{margin-top:4px}
+.ilist{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;padding:14px 18px;align-items:center}
+.wrow + .wrow{border-top:1px solid var(--line)}
+.wname{font-family:var(--serif);font-weight:600;font-size:1.1rem;margin:0;line-height:1.25}
+.wfirm{margin:2px 0 6px;color:var(--muted);font-size:.9rem}
+.imeta{margin:0;font-size:.85rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.stale{color:var(--flat);font-weight:600}
+.iact{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.iact .btn{padding:7px 12px;font-size:.88rem}
+.ygroup{display:inline-flex;align-items:center;gap:6px;margin-right:6px}
+.ylabel{font-size:.82rem;color:var(--muted);font-weight:600}
+.wadd-panel{margin-top:16px}
+.wadd-panel h3{font-size:.95rem;font-weight:700;margin:0 0 10px}
+.wadd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end}
+#watchStatus{display:block;margin-top:10px;min-height:1.2em}
+@media (max-width:760px){.wrow{grid-template-columns:minmax(0,1fr)}.iact{justify-content:flex-start}.wadd{grid-template-columns:minmax(0,1fr)}}
+
+/* sector views */
+.secctl{display:grid;gap:8px;justify-items:end}
+@media (max-width:780px){.secctl{justify-items:start}}
+.shls{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 14px}
+.shl{display:grid;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink)}
+.shl:hover{border-color:var(--c)}
+.shl-k{font-size:.76rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.shl strong{font-size:1rem}
+.shl-n{font-size:.84rem;color:var(--muted)}
+.seclegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--muted);margin:0 0 10px}
+.seclegend b{color:var(--c);margin-right:4px}
+.secwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.sect{border-collapse:separate;border-spacing:0;width:100%;font-size:.88rem}
+.sect th,.sect td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;background:var(--surface)}
+.sect tbody tr:last-child th,.sect tbody tr:last-child td{border-bottom:0}
+.sect thead th{background:var(--surface-2);vertical-align:bottom;padding-top:10px}
+.sect .rowh{position:sticky;left:0;z-index:1;text-align:left;min-width:170px;padding-left:12px;border-right:1px solid var(--line)}
+.sect thead .rowh{font-size:.8rem;color:var(--muted);font-weight:600}
+.sect tbody tr:hover td,.sect tbody tr:hover .rowh{background:var(--surface-2)}
+.sect tr.on td,.sect tr.on .rowh{background:var(--accent-soft)}
+.mhead{border:0;background:none;color:var(--ink);font-weight:600;font-size:.78rem;line-height:1.2;cursor:pointer;padding:4px 2px;white-space:nowrap;border-radius:5px}
+.mhead:hover{color:var(--accent)}
+.mhead[aria-pressed="true"]{background:var(--accent-soft)}
+.shead{border:0;background:none;padding:2px 0;font-weight:600;color:var(--ink);cursor:pointer;text-align:left;font-size:.88rem}
+.shead:hover,.shead[aria-pressed="true"]{color:var(--accent)}
+.scell{position:relative;width:32px;height:28px;border:0;border-radius:6px;background:var(--cs);color:var(--c);font-weight:700;font-size:.85rem;cursor:pointer}
+.scell[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:1px}
+.scell .chg{position:absolute;top:-6px;right:-6px;width:15px;height:15px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:.6rem;line-height:13px}
+.sempty{color:var(--line);font-weight:700}
+.sect .tcol{min-width:112px;padding-right:12px;padding-left:10px;border-left:1px solid var(--line)}
+.sect thead .tcol{font-size:.8rem;color:var(--muted);font-weight:600;text-align:left}
+.stally{display:grid;gap:3px;justify-items:start}
+.sbar{display:flex;width:100%;min-width:90px;height:6px;border-radius:3px;overflow:hidden;background:var(--surface-2)}
+.sbar span{background:var(--c)}
+.snum{font-size:.76rem;color:var(--muted);white-space:nowrap}
+.secnote{font-size:.84rem;color:var(--muted);margin:10px 0 0;max-width:82ch}
+.sdet{margin-top:16px}
+.sdet-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+.sdet-top h3{font-family:var(--serif);font-weight:600;font-size:1.15rem;margin:0}
+.sclose{margin-left:auto;padding:5px 12px;font-size:.85rem}
+.slist{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.sitem{border-top:1px solid var(--line);padding-top:10px}
+.sitem p{margin:6px 0 0;max-width:75ch}
+.sitem-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.smeta{font-size:.84rem;color:var(--muted)}
+.slabel{color:var(--muted)}
+.sdet .linkbtn{font-size:.88rem;text-align:left;margin-top:6px}
+.sdet .sitem-top .linkbtn,.sdet .mlist .linkbtn{margin-top:0}
+.sgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px 28px}
+.sgroups h4{margin:0 0 8px;font-size:.92rem;color:var(--c)}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+
+/* transcripts */
+.trwrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:860px){.trwrap{grid-template-columns:minmax(0,1fr)}}
+.trside{display:grid;gap:10px;position:sticky;top:12px}
+@media (max-width:860px){.trside{position:static}}
+.trlist{display:grid;gap:6px;max-height:68vh;overflow:auto;padding:2px}
+@media (max-width:860px){.trlist{max-height:320px}}
+.tritem{display:grid;gap:3px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;color:var(--ink);font-size:inherit}
+.tritem:hover{border-color:var(--accent)}
+.tritem[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.tritem .t{font-weight:600;font-size:.88rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tritem .m{font-size:.78rem;color:var(--muted)}
+.trst{justify-self:start;font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--cs,var(--surface-2));color:var(--c,var(--muted))}
+.tred{display:grid;gap:18px}
+.tred h3{font-family:var(--serif);font-weight:600;font-size:1.2rem;margin:0;line-height:1.25}
+.trmeta{font-size:.88rem;color:var(--muted);margin:4px 0 0}
+.trlab{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.trlab label{margin-bottom:6px}
+.trlab .linkbtn{font-size:.88rem}
+.tred textarea{min-height:200px;font-size:.92rem}
+.trrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.trbar{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden;flex:0 1 200px}
+.trbar span{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+.trnote{font-size:.86rem;color:var(--muted);margin:0;max-width:70ch}
+.trbulk{display:grid;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px}
+.trbulk p{margin:0;font-size:.85rem;color:var(--muted)}
+.trbulk .btn{justify-self:start}
+.trlog{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.trlog li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;border-top:1px solid var(--line);padding-top:8px;font-size:.9rem}
+.trlog .ok{color:var(--up);font-weight:700}
+.trlog .bad{color:var(--down);font-weight:700}
+.trlab .trrow{gap:6px 14px}
+.bkfoot{margin:40px 0 10px;padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.88rem;color:var(--muted)}
+.bkfoot .btn{padding:6px 12px;font-size:.86rem}
+
+/* say vs hold */
+.hhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:16px}
+.hhead h2{font-family:var(--serif);font-weight:600;font-size:1.35rem;margin:0;line-height:1.2}
+.hhead .sub{margin-top:4px}
+.vchip{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:700;padding:3px 9px;border-radius:5px;background:var(--cs,var(--surface-2));color:var(--c,var(--muted));white-space:nowrap}
+.tallies{display:inline-flex;flex-wrap:wrap;gap:4px 10px;font-size:.84rem;color:var(--muted)}
+.tallies b{color:var(--c);font-weight:700}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;padding:14px 18px;align-items:center}
+.hrow + .hrow{border-top:1px solid var(--line)}
+.warn{color:var(--flat);font-weight:600;font-size:.86rem}
+.fundpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.fundpick button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:.85rem;font-weight:600;color:var(--muted);cursor:pointer}
+.fundpick button[aria-pressed="true"]{border-color:var(--ink);color:var(--ink)}
+.hcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:16px}
+.hcard-top{padding:20px 24px;border-bottom:1px solid var(--line)}
+.hcard-top.verdict{border-top:6px solid var(--c,var(--line))}
+.hcard-top h3{font-family:var(--serif);font-weight:600;font-size:1.2rem;margin:0 0 6px}
+.hcard-top p{margin:6px 0 0;max-width:72ch}
+.hcard-top .vsum{font-family:var(--serif);font-size:1.1rem;font-weight:500;line-height:1.5;margin:12px 0 10px;max-width:68ch}
+.meta-line{font-size:.88rem;color:var(--muted)}
+.claims{display:grid}
+.claim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) 130px;gap:6px 22px;padding:14px 24px;align-items:start}
+.claim + .claim{border-top:1px solid var(--line)}
+.claim.headrow{padding-top:10px;padding-bottom:10px;background:var(--surface-2);font-size:.8rem;font-weight:700;color:var(--muted)}
+.claim .said{font-family:var(--serif);font-size:1rem;line-height:1.45}
+.claim .when{display:block;font-size:.8rem;color:var(--muted);margin-top:3px;font-family:var(--sans)}
+.claim .ev{font-size:.93rem;line-height:1.5}
+.claim .why{display:block;font-size:.84rem;color:var(--muted);margin-top:4px}
+.sig{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin-top:5px}
+.sig.new{color:var(--accent)}
+@media (max-width:760px){.claim{grid-template-columns:minmax(0,1fr);gap:6px;padding:14px 18px}.claim.headrow{display:none}}
+.hfoot{padding:16px 24px;border-top:1px solid var(--line);background:var(--surface-2)}
+.hfoot h4{font-size:.9rem;font-weight:700;margin:0 0 6px}
+.hfoot ul{margin:0;padding-left:1.1em}
+.hfoot li{margin-bottom:5px;max-width:72ch}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.pgrid > div{padding:18px 24px}
+.pgrid > div + div{border-left:1px solid var(--line)}
+@media (max-width:760px){.pgrid{grid-template-columns:minmax(0,1fr)}.pgrid > div + div{border-left:0;border-top:1px solid var(--line)}}
+.pgrid h4{font-size:.9rem;font-weight:700;margin:0 0 10px}
+.capbar{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
+.capbar span{display:block;height:100%}
+.caplegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.86rem;margin-top:8px;font-variant-numeric:tabular-nums}
+.caplegend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:baseline}
+.bars{display:grid;gap:7px}
+.bar-row{display:grid;grid-template-columns:minmax(0,1fr) 120px 58px;gap:10px;align-items:center;font-size:.9rem}
+.bar-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-row .nm small{color:var(--muted)}
+.bar-row .track{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.bar-row .track{display:block}
+.bar-row .fill{display:block;height:100%;background:var(--accent);border-radius:4px}
+.bar-row .val{text-align:right;font-variant-numeric:tabular-nums}
+.bar-row .val small{display:block;font-size:.75rem;color:var(--muted)}
+.bar-row .val small.up{color:var(--up)}
+.bar-row .val small.down{color:var(--down)}
+@media (max-width:480px){.bar-row{grid-template-columns:minmax(0,1fr) 70px 58px}}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:.9rem;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.dropzone{border:1.5px dashed var(--line);border-radius:10px;padding:16px;background:var(--surface-2)}
+.dropzone input[type=file]{width:100%;font-size:.9rem}
+.checkline{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;margin-top:10px}
+.checkline input{margin-top:3px}
+details.paste summary{cursor:pointer;font-weight:600;font-size:.9rem;color:var(--accent)}
+details.paste textarea{margin-top:8px;min-height:140px}
+.preview{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--surface)}
+.preview h3{font-size:1rem;font-weight:700;margin:0 0 10px}
+.mini{font-size:.86rem;color:var(--muted);margin:8px 0 0}
+.pf-link{display:inline-flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+
+/* add */
+.add{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:860px){.add{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:600px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:16px}
+.hint{font-size:.84rem;color:var(--muted);margin-top:5px;min-height:1.2em}
+.hint.bad{color:var(--down)}
+.howto h2{font-family:var(--serif);font-weight:600;font-size:1.15rem;margin:0 0 10px}
+.howto ol{margin:0;padding-left:1.2em}
+.howto li{margin-bottom:8px}
+.howto p{color:var(--muted);font-size:.9rem;margin:12px 0 0}
+.runrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.opt{color:var(--muted);font-weight:400}
+
+/* ask */
+.ask{max-width:760px}
+.sugs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.sug{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:.86rem;cursor:pointer}
+.sug:hover{border-color:var(--accent)}
+.answer{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.answer p{margin:0 0 10px;max-width:70ch}
+.answer ul{margin:0 0 10px;padding-left:1.1em}
+.answer li{margin-bottom:5px;max-width:68ch}
+.muted{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <a class="glback" href="../">← The Guardian Library</a>
+      <h1>Manager views</h1>
+      <p class="sub">What the fund managers on our shelves say in their interviews, filed under each manager’s name: their views by sector, and whether their portfolios match the talk.</p>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" type="button" data-tab="library" aria-selected="true">Library</button>
+      <button class="tab" role="tab" type="button" data-tab="sectors" aria-selected="false">Sector views</button>
+      <button class="tab" role="tab" type="button" data-tab="hold" aria-selected="false">Say vs hold</button>
+      <button class="tab" role="tab" type="button" data-tab="watch" aria-selected="false">Watchlist</button>
+      <button class="tab" role="tab" type="button" data-tab="add" aria-selected="false">Add video</button>
+      <button class="tab" role="tab" type="button" data-tab="transcripts" aria-selected="false">Transcripts</button>
+      <button class="tab" role="tab" type="button" data-tab="ask" aria-selected="false">Ask the library</button>
+    </nav>
+  </header>
+
+  <div id="notices"></div>
+
+  <section id="p-library" role="tabpanel" aria-label="Library">
+    <div class="lib" id="lib">
+      <aside class="filters">
+        <div class="field">
+          <label for="q">Search</label>
+          <input id="q" type="search" placeholder="Banks, small caps, a name…" autocomplete="off">
+        </div>
+        <div>
+          <span class="flabel">Market stance</span>
+          <div class="seg" id="stanceSeg"></div>
+        </div>
+        <div>
+          <span class="flabel">Fund managers</span>
+          <select class="mgr-select" id="mgrSelect" aria-label="Fund manager"></select>
+          <ul class="mgrs" id="mgrList"></ul>
+        </div>
+      </aside>
+      <div id="libMain"></div>
+    </div>
+  </section>
+
+  <section id="p-sectors" role="tabpanel" aria-label="Sector views" hidden>
+    <div id="secMain"></div>
+  </section>
+
+  <section id="p-hold" role="tabpanel" aria-label="Say vs hold" hidden>
+    <div id="holdMain"></div>
+  </section>
+
+  <section id="p-watch" role="tabpanel" aria-label="Watchlist" hidden>
+    <div class="wtop">
+      <div>
+        <h2>Watchlist</h2>
+        <p class="sub">The fund managers you track. Search YouTube for this week’s videos; if nothing comes up, try this month. Then add each video with its transcript.</p>
+      </div>
+    </div>
+    <div id="watchList"></div>
+    <div class="panel wadd-panel">
+      <h3>Add a fund manager</h3>
+      <div class="wadd">
+        <div class="field"><label for="w-name">Name</label><input id="w-name" type="text" autocomplete="off"></div>
+        <div class="field"><label for="w-firm">Fund house</label><input id="w-firm" type="text" autocomplete="off"></div>
+        <div class="field"><label for="w-role">Role or fund <span class="opt">(optional)</span></label><input id="w-role" type="text" autocomplete="off" placeholder="CIO, or the fund they run"></div>
+        <button class="btn" id="w-add" type="button">Add to watchlist</button>
+      </div>
+      <span class="status" id="watchStatus" role="status"></span>
+    </div>
+  </section>
+
+  <section id="p-add" role="tabpanel" aria-label="Add video" hidden>
+    <div class="add">
+      <div class="panel stack">
+        <div class="field">
+          <label for="f-url">YouTube link</label>
+          <input id="f-url" type="url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" inputmode="url">
+          <div class="hint" id="urlHint"></div>
+        </div>
+        <div class="field">
+          <div class="trlab"><label for="f-tr">Transcript</label><button class="linkbtn" type="button" id="f-upbtn">Upload a file</button><input type="file" id="f-file" accept=".txt,.srt,.vtt,text/plain" hidden></div>
+          <textarea id="f-tr" placeholder="Paste the video’s transcript here"></textarea>
+          <div class="hint" id="trHint">Timestamps are removed automatically.</div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label for="f-mgr">Fund manager <span class="opt">(optional)</span></label><input id="f-mgr" type="text" list="mgrNames" autocomplete="off"></div>
+          <div class="field"><label for="f-amc">Fund house <span class="opt">(optional)</span></label><input id="f-amc" type="text" list="amcNames" autocomplete="off"></div>
+          <div class="field"><label for="f-date">Interview date <span class="opt">(optional)</span></label><input id="f-date" type="date"></div>
+          <div class="field"><label for="f-title">Video title <span class="opt">(optional)</span></label><input id="f-title" type="text" autocomplete="off"></div>
+        </div>
+        <datalist id="mgrNames"></datalist>
+        <datalist id="amcNames"></datalist>
+        <div class="runrow">
+          <button class="btn" id="go" type="button">Summarize and save</button>
+          <button class="btn ghost" id="stop" type="button" hidden>Stop</button>
+          <span class="status" id="runStatus" role="status"></span>
+        </div>
+      </div>
+      <aside class="panel howto">
+        <h2>Getting the transcript</h2>
+        <p><b>On the Guardian Library portal you can leave the transcript empty:</b> paste just the link and the whole transcript is fetched from YouTube for you. Paste one by hand only when a video has no captions.</p>
+        <ol>
+          <li>Open the video on YouTube in a desktop browser.</li>
+          <li>Expand the description with <b>…more</b>, scroll to the bottom and click <b>Show transcript</b>.</li>
+          <li>Select the transcript text in the panel that opens and copy it. Timestamps can stay in; they’re stripped here.</li>
+          <li>Paste it here with the link.</li>
+        </ol>
+        <p>Name the fund manager when a video has more than one guest, so the summary follows the right person. No “Show transcript” button means YouTube has no captions for that video.</p>
+        <p>Auto-captions mishear numbers and names. Check any figure against the video before you quote it to a client.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="p-transcripts" role="tabpanel" aria-label="Transcripts" hidden>
+    <div id="trMain"></div>
+  </section>
+
+  <section id="p-ask" role="tabpanel" aria-label="Ask the library" hidden>
+    <div class="ask">
+      <div class="field">
+        <label for="askq">Ask a question across every saved summary</label>
+        <textarea id="askq" style="min-height:92px" placeholder="Who is cautious on small caps right now?"></textarea>
+      </div>
+      <div class="sugs" id="sugs"></div>
+      <div class="runrow">
+        <button class="btn" id="askGo" type="button">Ask</button>
+        <button class="btn ghost" id="askStop" type="button" hidden>Stop</button>
+        <span class="status" id="askStatus" role="status"></span>
+      </div>
+      <div class="answer" id="answer" hidden></div>
+      <p class="small">Answers come from the saved summaries, not the full transcripts.</p>
+    </div>
+  </section>
+
+<footer class="bkfoot">
+  <span>Backup</span>
+  <button class="btn ghost" type="button" id="bk-export">Download a backup</button>
+  <span id="bk-import-wrap" hidden><button class="btn ghost" type="button" id="bk-import">Import a backup</button><input type="file" id="bk-file" accept=".json,application/json" hidden></span>
+  <span class="status" id="bk-status" role="status"></span>
+</footer>
+</div>
+
+<script src="claude-shim.js"></script>
+<script>
+(() => {
+'use strict';
+
+const STANCES = {
+  constructive: { label: 'Constructive', c: 'var(--up)', cs: 'var(--up-soft)' },
+  neutral: { label: 'Neutral', c: 'var(--flat)', cs: 'var(--flat-soft)' },
+  cautious: { label: 'Cautious', c: 'var(--down)', cs: 'var(--down-soft)' }
+};
+const SECTOR_VIEW = {
+  positive: { g: '▲', c: 'var(--up)', label: 'Positive' },
+  neutral: { g: '◆', c: 'var(--flat)', label: 'Neutral' },
+  negative: { g: '▼', c: 'var(--down)', label: 'Negative' },
+  mentioned: { g: '•', c: 'var(--muted)', label: 'Mentioned' }
+};
+const CAP_VIEW = {
+  favour: { c: 'var(--up)', cs: 'var(--up-soft)', label: 'Favour' },
+  neutral: { c: 'var(--flat)', cs: 'var(--flat-soft)', label: 'Neutral' },
+  avoid: { c: 'var(--down)', cs: 'var(--down-soft)', label: 'Avoid' }
+};
+const SUGGESTIONS = [
+  'Who is cautious on small caps right now?',
+  'Which sectors do most managers favour, and who disagrees?',
+  'Has anyone changed their market view recently?',
+  'What risks come up most often?'
+];
+// The spec capped this at 180,000 UTF-8 bytes: claude.ai's 256 KiB document
+// limit, applied to the model's input. Devanagari costs 3 bytes a character,
+// so every Hindi interview past about 70 minutes lost 14-30% of what was said
+// - the "partial transcript" problem. Nothing here has that storage limit,
+// and the longest interview in the library is about 260,000 bytes.
+const MAX_TRANSCRIPT_BYTES = 2000000;
+// The published copy reads a snapshot and changes nothing.
+const RO = !!window.claudeStatic;
+const SAMPLE_OFF_CODES = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
+
+const state = {
+  tab: 'library', videos: [], loaded: false, fromCache: false, loadNote: '',
+  dbOff: false, sampleStatus: 'pending',
+  manager: '', stance: '', q: '',
+  openId: null, justSaved: null, editing: false, armedDelete: false, resumm: null,
+  watch: [], watchLoaded: false, watchSaving: false, watchArmed: null,
+  pfs: [], checks: [], pfLoaded: false, hold: { view: 'list' }, sec: { win: 90, sort: 'covered', sel: null },
+  tr: { sel: null, q: '', filter: 'all', status: {}, draft: null, checking: false, quick: null, bulk: null }, pfBusy: null, holdMsg: null, pfDraft: null, imgCaps: null
+};
+let db = null, sample = null, runCtl = null, askCtl = null, armTimer = null;
+const localTranscripts = new Map();
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'vars') { for (const p in v) el.style.setProperty(p, v[p]); }
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false || kid === '') continue;
+    el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
+const str = v => (typeof v === 'string' ? v : v == null ? '' : String(v)).trim();
+const arr = v => Array.isArray(v) ? v : [];
+const NONE = /^(not discussed|not mentioned|none|n\/?a|nil|-|—)\.?$/i;
+const txt = v => { const s = str(v); return NONE.test(s) ? '' : s; };
+const mkey = name => str(name).toLowerCase().replace(/\s+/g, ' ');
+const enc = new TextEncoder();
+const bytes = s => enc.encode(s).length;
+const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '');
+
+function capBytes(s, max) {
+  if (bytes(s) <= max) return { text: s, cut: false };
+  let lo = 0, hi = s.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (bytes(s.slice(0, mid)) <= max) lo = mid; else hi = mid - 1;
+  }
+  return { text: s.slice(0, lo), cut: true };
+}
+function fmtDate(d) {
+  if (!isDate(d)) return '';
+  const dt = new Date(d + 'T00:00:00');
+  if (isNaN(dt)) return '';
+  return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+const sortKey = v => (isDate(v.date) ? v.date : '') || str(v.addedAt).slice(0, 10);
+const byNewest = (a, b) => sortKey(b).localeCompare(sortKey(a)) || str(b.addedAt).localeCompare(str(a.addedAt));
+function dateLabel(v) {
+  if (isDate(v.date)) return fmtDate(v.date);
+  const a = str(v.addedAt).slice(0, 10);
+  return isDate(a) ? 'Added ' + fmtDate(a) : '';
+}
+
+function parseYouTubeId(input) {
+  let raw = str(input);
+  if (!raw) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
+  if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+  let u;
+  try { u = new URL(raw); } catch (e) { return null; }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+  let id = '';
+  if (host === 'youtu.be') id = u.pathname.split('/')[1] || '';
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    id = u.searchParams.get('v') || '';
+    if (!id) { const m = u.pathname.match(/^\/(?:shorts|live|embed|v)\/([^/?#]+)/); if (m) id = m[1]; }
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+function cleanTranscript(raw) {
+  return str(raw).split(/\r?\n/)
+    .map(l => l.replace(/^\s*\d{1,2}:\d{2}(?::\d{2})?\s*/, '').trim())
+    .filter(l => l
+      && !/^\d+\s+(seconds?|minutes?|hours?)(,\s*\d+\s+(seconds?|minutes?))*$/i.test(l)
+      && !/^\[(music|applause|laughter|foreign|inaudible)\]$/i.test(l))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normStance(s) {
+  s = str(s).toLowerCase();
+  if (/^(constr|bull|posit|optim)/.test(s)) return 'constructive';
+  if (/^(caut|bear|negat|pessim)/.test(s)) return 'cautious';
+  return 'neutral';
+}
+function normSectorView(s) {
+  s = str(s).toLowerCase();
+  return /^pos/.test(s) ? 'positive' : /^neg/.test(s) ? 'negative' : 'neutral';
+}
+function normCap(s) {
+  s = str(s).toLowerCase();
+  if (/^(fav|over|pos|prefer)/.test(s)) return 'favour';
+  if (/^(avoid|under|neg)/.test(s)) return 'avoid';
+  if (/^neut/.test(s)) return 'neutral';
+  return '';
+}
+const READ_SYN = {
+  macro: {
+    supportive: ['support', 'tailwind', 'positive', 'favourable', 'favorable', 'strong', 'benign'],
+    headwind: ['headwind', 'negative', 'weak', 'adverse', 'challeng', 'tough'],
+    mixed: ['mix', 'neutral', 'balanced', 'stable']
+  },
+  earnings: {
+    improving: ['improv', 'accelerat', 'strong', 'positive', 'upgrad', 'recover', 'pick'],
+    slowing: ['weak', 'slow', 'decelerat', 'downgrad', 'negative', 'moderat', 'soft'],
+    stable: ['stable', 'steady', 'neutral', 'in line', 'mixed', 'flat']
+  },
+  valuation: {
+    expensive: ['expensive', 'rich', 'stretch', 'overvalued', 'froth', 'high', 'elevated'],
+    cheap: ['cheap', 'attractive', 'undervalued', 'low', 'discount'],
+    fair: ['fair', 'reasonable', 'neutral', 'in line'],
+    mixed: ['mix', 'pocket', 'selective', 'divergen']
+  }
+};
+const READ_TONE = { supportive: 'up', improving: 'up', cheap: 'up', mixed: 'flat', stable: 'flat', fair: 'flat', headwind: 'down', slowing: 'down', expensive: 'down' };
+const TONE = {
+  up: { c: 'var(--up)', cs: 'var(--up-soft)' },
+  flat: { c: 'var(--flat)', cs: 'var(--flat-soft)' },
+  down: { c: 'var(--down)', cs: 'var(--down-soft)' }
+};
+const cap1 = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+const pts = o => arr(o && o.points).map(str).filter(Boolean);
+function normRead(kind, v) {
+  v = str(v).toLowerCase();
+  if (!v || /^not (discussed|mentioned|covered)/.test(v) || NONE.test(v)) return '';
+  for (const [k, syns] of Object.entries(READ_SYN[kind])) if (syns.some(s => v.includes(s))) return k;
+  return '';
+}
+function normCompanyView(s) {
+  s = str(s).toLowerCase();
+  if (/^(pos|bull|buy|like|favour|favor|overweight)/.test(s)) return 'positive';
+  if (/^(neg|bear|sell|avoid|underweight|cautious)/.test(s)) return 'negative';
+  if (/^neu/.test(s)) return 'neutral';
+  return 'mentioned';
+}
+function normalizeSummary(raw) {
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const r = obj(raw);
+  const list = (v, n) => arr(v).map(txt).filter(Boolean).slice(0, n);
+  const cap = obj(r.cap_view), mac = obj(r.macro), ern = obj(r.earnings), val = obj(r.valuation), end = obj(r.ending);
+  return {
+    version: 2,
+    fund_manager: txt(r.fund_manager), amc: txt(r.amc), role: txt(r.role), source: txt(r.source),
+    interview_date: isDate(str(r.interview_date)) ? str(r.interview_date) : '',
+    headline: txt(r.headline),
+    market_stance: normStance(r.market_stance),
+    stance_reason: txt(r.stance_reason),
+    cap_view: { large: normCap(cap.large), mid: normCap(cap.mid), small: normCap(cap.small), note: txt(cap.note) },
+    intro: txt(r.intro),
+    macro: { read: normRead('macro', mac.read), points: list(mac.points, 12) },
+    earnings: { read: normRead('earnings', ern.read), points: list(ern.points, 12) },
+    valuation: { read: normRead('valuation', val.read), points: list(val.points, 12) },
+    sectors: arr(r.sectors).filter(x => x && typeof x === 'object' && txt(x.sector)).slice(0, 15)
+      .map(x => ({ sector: txt(x.sector), view: normSectorView(x.view), why: txt(x.why) })),
+    companies: arr(r.companies).filter(x => x && typeof x === 'object' && txt(x.name)).slice(0, 25)
+      .map(x => ({ name: txt(x.name), view: normCompanyView(x.view), why: txt(x.why) })),
+    ending: {
+      summary: txt(end.summary),
+      risks: list(end.risks, 10),
+      changed_view: txt(end.changed_view),
+      client_talking_point: txt(end.client_talking_point),
+      quote: txt(end.quote).replace(/^["“]+|["”]+$/g, '')
+    },
+    tags: arr(r.tags).map(t => txt(t).toLowerCase()).filter(Boolean).slice(0, 8)
+  };
+}
+/* Summaries saved before sections existed are shown in the sectioned layout as best they fit. */
+function toV2(s) {
+  s = s && typeof s === 'object' ? s : {};
+  if (s.version === 2) return s;
+  return {
+    version: 1, legacy: true,
+    role: str(s.role), source: str(s.source),
+    headline: str(s.headline), market_stance: s.market_stance, stance_reason: str(s.stance_reason),
+    cap_view: s.cap_view || {},
+    intro: '',
+    macro: { read: '', points: s.asset_allocation ? [str(s.asset_allocation)] : [] },
+    earnings: { read: '', points: [] },
+    valuation: { read: '', points: s.valuation_view ? [str(s.valuation_view)] : [] },
+    sectors: arr(s.sectors),
+    companies: arr(s.stocks_and_themes).map(n => ({ name: str(n), view: 'mentioned', why: '' })),
+    ending: {
+      summary: '', points: arr(s.key_points), risks: arr(s.risks), changed_view: str(s.changed_view),
+      client_talking_point: str(s.client_talking_point), quote: str(s.quote)
+    },
+    tags: arr(s.tags)
+  };
+}
+
+function errCopy(e) {
+  const c = e && e.code;
+  switch (c) {
+    case 'not_granted': return 'Claude isn’t allowed for this page, so summaries are off.';
+    case 'sampling_disabled': return 'Claude isn’t available for this account.';
+    case 'not_declared': case 'capability_disabled': case 'capability_removed': return 'Claude isn’t available in this view.';
+    case 'rate_limited': return e.reason === 'usage_limit' ? 'You’ve hit your Claude usage limit. Try again after it resets.' : 'Too many requests at once. Wait a minute, then try again.';
+    case 'session_expired': return 'Your session expired. Sign in again, then retry.';
+    case 'prompt_too_large': return 'The transcript is too long to send. Cut the intro and audience Q&A, then try again.';
+    case 'invalid_json': return 'The summary came back malformed. Try again.';
+    case 'refused': return 'Claude declined to summarize this text. Check that you pasted the right transcript.';
+    case 'empty_completion': return 'No summary came back. Try again.';
+    case 'quota_exceeded': return 'The library is full. Delete some old videos, then try again.';
+    case 'invalid_argument': return 'You can read this library but not change it.';
+    case 'resource_exhausted': return 'Too many changes at once. Wait a moment, then try again.';
+    case 'revoked': return 'Access to this library ended for this view.';
+    case 'no_api_key': return 'Claude isn’t signed in on this computer. Open a terminal, run claude, sign in, then try again.';
+    case 'overloaded': return 'Claude is busy right now. Try again in a minute.';
+    case 'api_error': case 'server_error': return (e && e.message) || 'Claude couldn’t finish this. Try again.';
+    case 'offline': return 'The Guardian Library portal isn’t answering. Is it still running?';
+    case 'yt_blocked': return 'YouTube is blocking transcript downloads from this computer for now. It lifts on its own; try again later.';
+    case 'no_captions': return 'This video has no captions on YouTube. Paste the transcript instead.';
+    case 'video_unavailable': return 'This video is private, removed or age-restricted.';
+    case 'transcript_failed': return 'The transcript couldn’t be fetched' + (e && e.message ? ': ' + e.message : '.');
+    case 'fetch_failed': case 'bad_url': return 'That file couldn’t be downloaded' + (e && e.message ? ': ' + e.message : '.');
+    case 'read_only': return 'This is the published copy. Changes are made on the Guardian Library portal.';
+    case 'forbidden': return 'Open the portal on the office PC to make changes.';
+    default: return 'The connection dropped before this finished. Try again.';
+  }
+}
+function noteSampleOff(e) {
+  if (e && SAMPLE_OFF_CODES.includes(e.code)) { state.sampleStatus = 'off'; renderNotices(); }
+}
+
+/* ---------- prompts ---------- */
+const SCHEMA = `{
+  "fund_manager": "full name of the main speaker, or \\"\\"",
+  "amc": "their fund house or firm, or \\"\\"",
+  "role": "their title, e.g. CIO - Equity, or \\"\\"",
+  "source": "channel or show, only if stated, or \\"\\"",
+  "interview_date": "YYYY-MM-DD only if the date is stated in the transcript, else \\"\\"",
+  "headline": "the bottom line for an investor in one sentence, max 30 words",
+  "market_stance": "constructive | neutral | cautious  (their overall view on Indian equities)",
+  "stance_reason": "one sentence on why",
+  "cap_view": {"large": "favour | neutral | avoid | not discussed", "mid": "same choices", "small": "same choices", "note": "one line, or \\"\\""},
+  "intro": "2-3 sentences: who is speaking, the occasion (e.g. after results season, post-Budget, after a market fall) and what the conversation mainly covered",
+  "macro": {"read": "supportive | mixed | headwind | not discussed", "points": ["..."]},
+  "earnings": {"read": "improving | stable | slowing | not discussed", "points": ["..."]},
+  "valuation": {"read": "cheap | fair | mixed | expensive | not discussed", "points": ["..."]},
+  "sectors": [{"sector": "name", "view": "positive | neutral | negative", "why": "short reason in their terms"}],
+  "companies": [{"name": "company or stock as named", "view": "positive | neutral | negative | mentioned", "why": "what they said about it"}],
+  "ending": {
+    "summary": "3-4 sentences tying it together: what the speaker expects and what they want investors to do, including any equity / debt / gold allocation advice",
+    "risks": ["risks or worries they flagged"],
+    "changed_view": "anything they said they changed their mind on, or \\"\\"",
+    "client_talking_point": "1-2 sentences an advisor could say to a client, faithful to the speaker and attributed to them",
+    "quote": "one striking line verbatim from the transcript, max 25 words, or \\"\\""
+  },
+  "tags": ["3 to 6 short lowercase tags"]
+}`;
+
+function buildPrompt(transcript, hints) {
+  return `You are summarising a YouTube interview or talk featuring an Indian mutual fund or PMS fund manager. The reader is a wealth manager who advises clients. Extract what is investable and decision-relevant, not a general recap.
+
+Rules:
+- Use only what is in the transcript. Never add views, numbers, names or dates that are not there.
+- Attribute views to the fund manager, not the anchor or host. Ignore ads, intros, disclaimers and the anchor's own opinions.
+- Auto-generated transcripts mishear names and numbers. Fix an obvious company, index or fund name only when you are sure; otherwise keep it as heard.
+- The transcript may be in Hindi or Hinglish. Write everything in English.
+- Keep numbers, index levels, time horizons and conditions exactly as said.
+- Each point is a full, specific sentence with the speaker's reasoning: "positive on private banks because credit growth is steady and valuations are below their 10-year average" beats "positive on financials".
+
+Sort every point into exactly one section, and never repeat a point across sections:
+- Macro: the economy and policy. Growth, inflation, interest rates and the RBI or Fed, the rupee, liquidity, FII/DII/SIP flows, government spending, elections, global events.
+- Earnings: the profit outlook for the market or a sector. Earnings growth expectations, margins, upgrades or downgrades, results-season takeaways.
+- Valuation: prices relative to fundamentals for the market, a market-cap segment or a sector. P/E, P/B, index levels, comparison with history, where they see value or froth.
+- Sectors: their view on a sector as a whole, and why.
+- Companies: anything about a named company or stock, including its own earnings or valuation. Use "mentioned" when a company is named without a view.
+- When the speaker links topics (e.g. rate cuts helping bank earnings), file the point where its conclusion lies.
+- If a section was not discussed, set its read to "not discussed" and leave its list empty. Do not pad a section to fill it.
+
+Details the user already knows (prefer these over your own reading):
+Fund manager: ${hints.manager || '(not given)'}
+Fund house: ${hints.amc || '(not given)'}
+Video title: ${hints.title || '(not given)'}
+
+Reply with only one JSON object of this shape:
+${SCHEMA}
+
+Transcript:
+"""
+${transcript}
+"""`;
+}
+
+function libraryContext() {
+  let ctx = '', n = 0, total = 0;
+  for (const v of [...state.videos].sort(byNewest)) {
+    const s = toV2(v.summary);
+    const e = s.ending || {};
+    const cap = s.cap_view || {};
+    const capLine = ['large', 'mid', 'small'].filter(k => cap[k]).map(k => `${k} caps ${cap[k]}`).join(', ');
+    const sec = (label, o) => {
+      const p = pts(o), r = o && o.read;
+      return (p.length || r) ? `${label}${r ? ` (${r})` : ''}: ${p.join(' | ')}` : '';
+    };
+    const block = [
+      `## ${str(v.manager) || 'Unknown speaker'}${v.amc ? ` (${str(v.amc)})` : ''}, ${isDate(v.date) ? v.date : 'added ' + str(v.addedAt).slice(0, 10)}`,
+      `Market stance: ${v.stance || 'neutral'}${s.stance_reason ? ` (${s.stance_reason})` : ''}`,
+      s.headline ? `Bottom line: ${s.headline}` : '',
+      capLine ? `Market cap view: ${capLine}${cap.note ? ` (${cap.note})` : ''}` : '',
+      s.intro ? `Context: ${s.intro}` : '',
+      sec('Macro', s.macro), sec('Earnings', s.earnings), sec('Valuation', s.valuation),
+      arr(s.sectors).length ? `Sectors: ${arr(s.sectors).map(x => `${x.sector} ${x.view}${x.why ? ` (${x.why})` : ''}`).join('; ')}` : '',
+      arr(s.companies).length ? `Companies: ${arr(s.companies).map(x => `${x.name} ${x.view}${x.why ? ` (${x.why})` : ''}`).join('; ')}` : '',
+      e.summary ? `Summary: ${e.summary}` : '',
+      arr(e.points).length ? `Key points: ${arr(e.points).join(' | ')}` : '',
+      arr(e.risks).length ? `Risks: ${arr(e.risks).join('; ')}` : '',
+      e.changed_view ? `Changed view: ${e.changed_view}` : ''
+    ].filter(Boolean).join('\n') + '\n\n';
+    const b = bytes(block);
+    if (total + b > 200000) break;
+    ctx += block; total += b; n++;
+  }
+  return { ctx, n };
+}
+
+function askPrompt(q, ctx, n) {
+  const today = new Date().toISOString().slice(0, 10);
+  return `You help a wealth manager query their own library of summarised fund manager interviews. Today is ${today}.
+
+Answer the question using only the summaries below. For every view you cite, name the fund manager and the interview date. Where managers disagree, show the split. If the library does not cover the question, say so plainly instead of guessing. Flag views older than about six months as possibly stale.
+
+Write plain text: short paragraphs, and lines starting with "- " for lists. No headings, no bold, no tables.
+
+Question: ${q}
+
+Library (${n} videos, newest first):
+
+${ctx}`;
+}
+
+/* ---------- rendering ---------- */
+function renderNotices() {
+  const n = [];
+  if (state.loadNote) n.push(state.loadNote);
+  if (state.dbOff) n.push('Saving isn’t available in this view, so anything you add lasts only until you close the page.');
+  if (state.sampleStatus === 'off') n.push(RO
+    ? 'This is the published copy, so it is read-only. Summaries, transcripts, questions and portfolio checks are run on the Guardian Library portal, and everything done there appears here.'
+    : 'Summaries need Claude, which this view can’t reach. Saved videos can still be browsed.');
+  $('notices').replaceChildren(...n.map(t => h('p', { class: 'notice', role: 'status' }, t)));
+}
+
+function showTab(t) {
+  state.tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  ['library', 'sectors', 'hold', 'watch', 'add', 'transcripts', 'ask'].forEach(id => { $('p-' + id).hidden = id !== t; });
+  if (t === 'transcripts') { if (!$('trList')) renderTr(); trCheckAll(); }
+}
+
+function managers() {
+  const m = new Map();
+  for (const v of [...state.videos].sort(byNewest)) {
+    const k = mkey(v.manager);
+    if (!k) continue;
+    if (!m.has(k)) m.set(k, { key: k, name: str(v.manager), amc: str(v.amc), n: 0 });
+    m.get(k).n++;
+  }
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function searchText(v) {
+  const s = toV2(v.summary);
+  const e = s.ending || {};
+  return [v.manager, v.amc, v.title, s.headline, s.stance_reason, s.intro,
+    ...pts(s.macro), ...pts(s.earnings), ...pts(s.valuation),
+    ...arr(s.sectors).flatMap(x => [x && x.sector, x && x.why]),
+    ...arr(s.companies).flatMap(x => [x && x.name, x && x.why]),
+    e.summary, e.changed_view, ...arr(e.points), ...arr(e.risks), ...arr(s.tags)]
+    .map(str).join(' ').toLowerCase();
+}
+function filtered() {
+  const q = state.q.trim().toLowerCase();
+  return state.videos.filter(v =>
+    (!state.manager || mkey(v.manager) === state.manager) &&
+    (!state.stance || v.stance === state.stance) &&
+    (!q || searchText(v).includes(q))
+  ).sort(byNewest);
+}
+
+function renderFilters() {
+  $('stanceSeg').replaceChildren(
+    h('button', { type: 'button', 'aria-pressed': String(!state.stance), onclick: () => { state.stance = ''; renderLibrary(); } }, 'All'),
+    ...Object.entries(STANCES).map(([k, s]) => h('button', {
+      type: 'button', 'aria-pressed': String(state.stance === k),
+      onclick: () => { state.stance = state.stance === k ? '' : k; renderLibrary(); }
+    }, h('span', { class: 'dot', vars: { '--c': s.c } }), s.label))
+  );
+  const ms = managers();
+  if (state.manager && !ms.some(m => m.key === state.manager)) state.manager = '';
+  const pick = k => () => { state.manager = k; renderLibrary(); };
+  $('mgrList').replaceChildren(
+    h('li', null, h('button', { class: 'mgr', type: 'button', 'aria-pressed': String(!state.manager), onclick: pick('') },
+      h('span', null, 'Everyone'), h('span', { class: 'n' }, state.videos.length))),
+    ...ms.map(m => h('li', null, h('button', { class: 'mgr', type: 'button', 'aria-pressed': String(state.manager === m.key), onclick: pick(m.key) },
+      h('span', null, m.name), h('span', { class: 'n' }, m.n))))
+  );
+  const sel = $('mgrSelect');
+  sel.replaceChildren(h('option', { value: '' }, `Everyone (${state.videos.length})`), ...ms.map(m => h('option', { value: m.key }, `${m.name} (${m.n})`)));
+  sel.value = state.manager;
+  const names = new Map();
+  [...state.watch.map(w => w.name), ...ms.map(m => m.name)].forEach(n => { if (!names.has(mkey(n))) names.set(mkey(n), n); });
+  $('mgrNames').replaceChildren(...[...names.values()].map(n => h('option', { value: n })));
+  const amcs = [...new Set([...state.watch.map(w => w.firm), ...state.videos.map(v => str(v.amc))].filter(Boolean))].sort();
+  $('amcNames').replaceChildren(...amcs.map(a => h('option', { value: a })));
+}
+
+function stanceChip(st) {
+  return h('span', { class: 'chip st', vars: { '--c': st.c, '--cs': st.cs } }, st.label);
+}
+
+function rowFor(v) {
+  const s = toV2(v.summary);
+  const st = STANCES[v.stance] || STANCES.neutral;
+  const reads = [['Valuation', s.valuation && s.valuation.read], ['Earnings', s.earnings && s.earnings.read], ['Macro', s.macro && s.macro.read]]
+    .filter(([, r]) => READ_TONE[r]);
+  const secs = arr(s.sectors).filter(x => x && str(x.sector)).slice(0, 4);
+  return h('button', { class: 'row', type: 'button', vars: { '--c': st.c }, onclick: () => openVideo(v.id) },
+    h('span', { class: 'bar', 'aria-hidden': 'true' }),
+    h('span', { class: 'rb' },
+      h('span', { class: 'rmeta' },
+        h('strong', null, str(v.manager) || 'Unknown speaker'),
+        v.amc ? h('span', null, str(v.amc)) : null,
+        h('span', { class: 'date' }, dateLabel(v))),
+      h('span', { class: 'rhead' }, str(s.headline) || str(v.title) || 'No headline'),
+      h('span', { class: 'chips' },
+        stanceChip(st),
+        ...reads.map(([label, r]) => {
+          const t = TONE[READ_TONE[r]];
+          return h('span', { class: 'chip' }, h('span', { class: 'dot', vars: { '--c': t.c } }), `${label}: ${r}`);
+        }),
+        ...secs.map(x => {
+          const sv = SECTOR_VIEW[normSectorView(x.view)];
+          return h('span', { class: 'chip', title: sv.label, vars: { '--c': sv.c } }, h('span', { class: 'g', 'aria-hidden': 'true' }, sv.g), str(x.sector));
+        }))
+    ));
+}
+
+function renderList() {
+  if (!state.loaded) return h('p', { class: 'count' }, 'Loading your library…');
+  if (!state.videos.length) {
+    return h('div', { class: 'empty' },
+      h('h2', null, 'No videos yet'),
+      h('p', null, 'Add a fund manager interview: paste the YouTube link and its transcript, and the summary is filed here under the manager’s name.'),
+      RO ? null : h('button', { class: 'btn', type: 'button', onclick: () => showTab('add') }, 'Add a video'));
+  }
+  const vids = filtered();
+  const parts = [];
+  if (state.manager) {
+    const m = managers().find(x => x.key === state.manager);
+    const mv = state.videos.filter(v => mkey(v.manager) === state.manager).sort(byNewest).reverse();
+    parts.push(h('div', { class: 'mhead' },
+      h('h2', null, m ? m.name : ''),
+      m && m.amc ? h('p', null, m.amc) : null,
+      holdLink(state.manager),
+      h('p', { class: 'tlabel' }, 'Market stance over time, oldest first'),
+      h('div', { class: 'timeline' }, mv.map(v => {
+        const s = STANCES[v.stance] || STANCES.neutral;
+        return h('button', { class: 'tl', type: 'button', onclick: () => openVideo(v.id) },
+          h('span', { class: 'dot', vars: { '--c': s.c } }), dateLabel(v), h('span', { class: 'muted' }, s.label));
+      }))));
+  }
+  parts.push(h('p', { class: 'count' }, vids.length === state.videos.length
+    ? `${vids.length} video${vids.length === 1 ? '' : 's'}, newest first`
+    : `${vids.length} of ${state.videos.length} videos`));
+  if (!vids.length) {
+    parts.push(h('div', { class: 'empty' },
+      h('h2', null, 'Nothing matches'),
+      h('p', null, 'Clear the search or pick another fund manager.'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: clearFilters }, 'Clear filters')));
+  } else {
+    parts.push(h('div', { class: 'list' }, vids.map(rowFor)));
+  }
+  return h('div', null, parts);
+}
+
+function bullets(items) {
+  return h('ul', null, items.map(i => h('li', null, i)));
+}
+const SECTION_ORDER = [
+  ['intro', 'Intro'], ['macro', 'Macro'], ['earnings', 'Earnings'], ['valuation', 'Valuation'],
+  ['sector', 'Sectors'], ['company', 'Companies'], ['ending', 'Ending summary']
+];
+function readChip(r) {
+  const tone = TONE[READ_TONE[r]];
+  if (!tone) return null;
+  return h('span', { class: 'chip st', vars: { '--c': tone.c, '--cs': tone.cs } }, cap1(r));
+}
+function tally(items) {
+  const c = {};
+  items.forEach(x => { c[x.v] = (c[x.v] || 0) + 1; });
+  return ['positive', 'negative', 'neutral', 'mentioned'].filter(k => c[k]).map(k => `${c[k]} ${k}`).join(', ');
+}
+function itemList(items) {
+  return h('div', { class: 'items' }, items.map(x => {
+    const sv = SECTOR_VIEW[x.v] || SECTOR_VIEW.neutral;
+    return h('div', { class: 'item', vars: { '--c': sv.c } },
+      h('span', { class: 'g', 'aria-hidden': 'true' }, sv.g),
+      h('b', null, x.name, h('span', { class: 'sv' }, ' ', sv.label.toLowerCase())),
+      x.why ? h('small', null, x.why) : null);
+  }));
+}
+const subHead = t => h('p', { class: 'sub-h' }, t);
+
+function renderDetail(v) {
+  const s = toV2(v.summary);
+  const st = STANCES[v.stance] || STANCES.neutral;
+  const cap = s.cap_view || {};
+  const e = s.ending || {};
+  const url = /^https:\/\//.test(str(v.url)) ? str(v.url) : '';
+  const sectors = arr(s.sectors).filter(x => x && str(x.sector)).map(x => ({ name: str(x.sector), v: normSectorView(x.view), why: str(x.why) }));
+  const companies = arr(s.companies).filter(x => x && str(x.name)).map(x => ({ name: str(x.name), v: normCompanyView(x.view), why: str(x.why) }));
+  const risks = arr(e.risks).map(str).filter(Boolean);
+  const keyPts = arr(e.points).map(str).filter(Boolean);
+  const tags = arr(s.tags).map(str).filter(Boolean);
+  const has = {
+    intro: !!str(s.intro),
+    macro: pts(s.macro).length > 0,
+    earnings: pts(s.earnings).length > 0,
+    valuation: pts(s.valuation).length > 0,
+    sector: sectors.length > 0,
+    company: companies.length > 0,
+    ending: !!(str(e.summary) || keyPts.length || risks.length || str(e.changed_view) || str(e.client_talking_point) || str(e.quote))
+  };
+
+  const capCells = [['large', 'Large caps'], ['mid', 'Mid caps'], ['small', 'Small caps']].map(([k, label]) => {
+    const c = CAP_VIEW[normCap(cap[k])];
+    return h('div', { class: 'cap', vars: c ? { '--c': c.c, '--cs': c.cs } : { '--c': 'var(--muted)', '--cs': 'var(--surface)' } },
+      h('span', null, label), h('b', null, c ? c.label : 'Not discussed'));
+  });
+
+  const top = h('div', { class: 'dtop', vars: { '--c': st.c } },
+    h('div', { class: 'dmeta' },
+      h('strong', null, str(v.manager) || 'Unknown speaker'),
+      str(s.role) ? h('span', null, str(s.role)) : null,
+      v.amc ? h('span', null, str(v.amc)) : null,
+      h('span', null, dateLabel(v)),
+      str(s.source) ? h('span', null, str(s.source)) : null,
+      url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Watch on YouTube') : null),
+    v.title ? h('p', { class: 'dtitle' }, str(v.title)) : null,
+    h('div', { class: 'topgrid' },
+      h('div', null,
+        h('p', { class: 'bl-label' }, 'Bottom line'),
+        h('h2', { class: 'dhead' }, str(s.headline) || 'No headline'),
+        h('div', { class: 'stance' }, stanceChip(st), str(s.stance_reason) ? h('p', null, str(s.stance_reason)) : null)),
+      h('div', null,
+        h('p', { class: 'bl-label' }, 'Market cap view'),
+        h('div', { class: 'caps' }, capCells),
+        str(cap.note) ? h('p', { class: 'small' }, str(cap.note)) : null)));
+
+  const rows = {};
+  const smooth = () => (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth';
+  const cover = h('div', { class: 'cover' },
+    h('span', { class: 'lbl' }, 'Jump to'),
+    SECTION_ORDER.map(([k, label]) => h('button', {
+      class: 'jump', type: 'button', disabled: !has[k],
+      title: has[k] ? null : 'Not discussed in this video',
+      onclick: () => { if (rows[k]) rows[k].scrollIntoView({ behavior: smooth(), block: 'start' }); }
+    }, label)));
+
+  const row = (k, label, side, body, cls) => {
+    rows[k] = h('section', { class: 'lrow' + (cls ? ' ' + cls : ''), 'aria-label': label },
+      h('div', { class: 'lhead' }, h('h3', null, label), side),
+      h('div', { class: 'lbody' }, has[k] ? body : h('p', { class: 'none' }, 'Not discussed in this video.')));
+    return rows[k];
+  };
+
+  const endBody = h('div', null,
+    str(e.summary) ? h('p', null, str(e.summary)) : null,
+    keyPts.length ? [subHead('Key points'), bullets(keyPts)] : null,
+    risks.length ? [subHead('Risks they flagged'), bullets(risks)] : null,
+    str(e.changed_view) ? [subHead('What changed in their view'), h('p', null, str(e.changed_view))] : null,
+    str(e.client_talking_point) ? h('div', { class: 'talk' }, subHead('For client conversations'), h('p', null, str(e.client_talking_point))) : null,
+    str(e.quote) ? [subHead('In their words'), h('blockquote', null, '“' + str(e.quote) + '”')] : null,
+    tags.length ? h('div', { class: 'chips tagrow' }, tags.map(t => h('button', {
+      class: 'chip', type: 'button',
+      onclick: () => { state.q = t; $('q').value = t; state.openId = null; renderLibrary(); }
+    }, t))) : null);
+
+  const ledger = h('div', null,
+    row('intro', 'Intro', null, h('p', null, str(s.intro))),
+    row('macro', 'Macro', readChip(s.macro && s.macro.read), bullets(pts(s.macro))),
+    row('earnings', 'Earnings', readChip(s.earnings && s.earnings.read), bullets(pts(s.earnings))),
+    row('valuation', 'Valuation', readChip(s.valuation && s.valuation.read), bullets(pts(s.valuation))),
+    row('sector', 'Sectors', sectors.length ? h('p', { class: 'small' }, tally(sectors)) : null, itemList(sectors)),
+    row('company', 'Companies', companies.length ? h('p', { class: 'small' }, tally(companies)) : null, itemList(companies)),
+    row('ending', 'Ending summary', null, endBody, 'end'));
+
+  const rs = state.resumm && state.resumm.id === v.id ? state.resumm : null;
+  const running = !!(rs && rs.running);
+  const footer = state.editing ? editForm(v) : h('div', { class: 'actions' },
+    RO ? null : h('button', { class: 'btn ghost', type: 'button', disabled: running, onclick: () => { state.editing = true; $('libMain').replaceChildren(renderDetail(v)); } }, 'Edit details'),
+    state.sampleStatus === 'ready' ? h('button', { class: 'btn ghost', type: 'button', disabled: running, onclick: () => resummarize(v) }, running ? 'Summarizing…' : 'Summarize again') : null,
+    RO ? null : h('button', { class: 'btn ghost', type: 'button', disabled: running, onclick: () => openTranscript(v.id) }, 'Transcript'),
+    running ? h('button', { class: 'btn ghost', type: 'button', onclick: () => rs.ctl.abort() }, 'Stop') : null,
+    RO ? null : h('button', { class: 'btn danger' + (state.armedDelete ? ' armed' : ''), type: 'button', disabled: running, onclick: () => deleteVideo(v) }, state.armedDelete ? 'Confirm delete' : 'Delete'),
+    h('span', { class: 'status' + (rs && rs.bad ? ' bad' : ''), id: 'resumm-status', role: 'status' }, rs ? rs.msg : ''));
+
+  return h('div', null,
+    h('button', { class: 'back', type: 'button', onclick: closeDetail }, 'Back to library'),
+    h('article', { class: 'doc' }, top, cover,
+      s.legacy ? h('p', { class: 'legacy' }, 'Saved before summaries had sections. Use “Summarize again” to sort it into Macro, Earnings, Valuation and the rest.') : null,
+      ledger, footer),
+    v.transcriptCut ? h('p', { class: 'small' }, 'This transcript was very long, so only its first part was summarized.') : null);
+}
+
+function editForm(v) {
+  const f = {
+    manager: h('input', { type: 'text', id: 'e-mgr', list: 'mgrNames', value: str(v.manager) }),
+    amc: h('input', { type: 'text', id: 'e-amc', list: 'amcNames', value: str(v.amc) }),
+    date: h('input', { type: 'date', id: 'e-date', value: isDate(v.date) ? v.date : '' }),
+    title: h('input', { type: 'text', id: 'e-title', value: str(v.title) })
+  };
+  const status = h('span', { class: 'status', role: 'status' });
+  const save = h('button', { class: 'btn', type: 'button' }, 'Save details');
+  save.addEventListener('click', async () => {
+    const patch = { manager: str(f.manager.value) || 'Unknown speaker', amc: str(f.amc.value), date: f.date.value || '', title: str(f.title.value) };
+    save.disabled = true; status.className = 'status'; status.textContent = 'Saving…';
+    try {
+      if (db) await db.collection('videos').doc(v.id).update(patch);
+      else Object.assign(v, patch);
+      state.editing = false;
+      renderLibrary();
+    } catch (e) {
+      save.disabled = false; status.className = 'status bad'; status.textContent = errCopy(e);
+    }
+  });
+  const fld = (id, label, el) => h('div', { class: 'field' }, h('label', { for: id }, label), el);
+  return h('div', null,
+    h('div', { class: 'editf' },
+      fld('e-mgr', 'Fund manager', f.manager), fld('e-amc', 'Fund house', f.amc),
+      fld('e-date', 'Interview date', f.date), fld('e-title', 'Video title', f.title)),
+    h('div', { class: 'actions' }, save,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.editing = false; renderLibrary(); } }, 'Cancel'),
+      status));
+}
+
+function renderLibrary() {
+  renderFilters();
+  const lib = $('lib');
+  if (state.openId) {
+    lib.classList.add('detail');
+    const v = state.videos.find(x => x.id === state.openId);
+    if (!v) {
+      const msg = state.justSaved === state.openId || !state.loaded ? 'Saving…' : 'This video isn’t in the library any more.';
+      $('libMain').replaceChildren(h('div', null, h('button', { class: 'back', type: 'button', onclick: closeDetail }, 'Back to library'), h('p', { class: 'count' }, msg)));
+      return;
+    }
+    if (state.justSaved === v.id) state.justSaved = null;
+    if (state.editing && $('e-mgr')) return;
+    $('libMain').replaceChildren(renderDetail(v));
+    return;
+  }
+  lib.classList.remove('detail');
+  $('libMain').replaceChildren(renderList());
+}
+
+function openVideo(id) {
+  state.openId = id; state.editing = false; state.armedDelete = false;
+  showTab('library');
+  renderLibrary();
+  window.scrollTo(0, 0);
+}
+function closeDetail() {
+  state.openId = null; state.editing = false; state.armedDelete = false;
+  renderLibrary();
+}
+function clearFilters() {
+  state.q = ''; $('q').value = ''; state.stance = ''; state.manager = '';
+  renderLibrary();
+}
+
+/* ---------- actions ---------- */
+function setRun(msg, bad) {
+  const el = $('runStatus');
+  el.className = 'status' + (bad ? ' bad' : '');
+  el.textContent = msg;
+}
+function setAsk(msg, bad) {
+  const el = $('askStatus');
+  el.className = 'status' + (bad ? ' bad' : '');
+  el.textContent = msg;
+}
+
+function updateUrlHint() {
+  const el = $('urlHint');
+  const raw = str($('f-url').value);
+  el.className = 'hint';
+  if (!raw) { el.textContent = ''; return; }
+  const id = parseYouTubeId(raw);
+  if (!id) { el.className = 'hint bad'; el.textContent = 'That doesn’t look like a YouTube video link.'; return; }
+  const ex = state.videos.find(v => v.id === id);
+  if (ex) {
+    el.replaceChildren('Already in your library (' + (str(ex.manager) || 'Unknown speaker') + ', ' + dateLabel(ex) + '). ',
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => openVideo(id) }, 'Open it'),
+      ', or summarize it again to replace the saved version.');
+    return;
+  }
+  el.textContent = 'Video link recognised.';
+}
+
+function updateTrHint() {
+  const el = $('trHint');
+  const t = cleanUpload($('f-tr').value);
+  el.className = 'hint';
+  if (!t) { el.textContent = 'Timestamps are removed automatically.'; return; }
+  const words = t.split(' ').length;
+  const mins = Math.max(1, Math.round(words / 150));
+  const cut = bytes(t) > MAX_TRANSCRIPT_BYTES;
+  el.textContent = `About ${words.toLocaleString('en-IN')} words, roughly ${mins} minute${mins === 1 ? '' : 's'} of speech.` +
+    (cut ? ' This is very long, so only the first part will be summarized.' : '') +
+    (detectLang(t) === 'hi' ? ' Hindi detected: the summary will be in English. To keep an English copy of the transcript, add the video, then open it in Transcripts and translate it.' : '');
+}
+
+function resetAddForm() {
+  ['f-url', 'f-tr', 'f-title', 'f-date', 'f-mgr', 'f-amc'].forEach(id => { $(id).value = ''; });
+  updateUrlHint(); updateTrHint();
+}
+
+async function saveVideo(id, doc, text) {
+  if (db) {
+    await db.collection('videos').doc(id).set(doc);
+    try {
+      await db.collection('transcripts').doc(id).set({ text, lang: detectLang(text), savedAt: doc.addedAt });
+      db.collection('translations').doc(id).delete().catch(() => {});
+    } catch (e) { /* summary is saved; re-summarize just won't be available */ }
+  } else {
+    const local = Object.assign({}, doc, { id });
+    const i = state.videos.findIndex(v => v.id === id);
+    if (i >= 0) state.videos[i] = local; else state.videos.push(local);
+    localTranscripts.set(id, text);
+    localTranslations.delete(id);
+    state.loaded = true;
+  }
+}
+
+async function runAdd() {
+  if (runCtl) return;
+  const id = parseYouTubeId($('f-url').value);
+  if (!id) {
+    const el = $('urlHint');
+    el.className = 'hint bad';
+    el.textContent = 'Paste a full YouTube link, like https://www.youtube.com/watch?v=… or https://youtu.be/…';
+    $('f-url').focus();
+    return;
+  }
+  let cleaned = cleanUpload($('f-tr').value);
+  if ((!cleaned || cleaned.split(' ').length < 80) && window.claudeLocal) {
+    // On the portal a link is enough: the whole transcript comes from YouTube,
+    // the best caption track by coverage, not a truncated one.
+    setRun('Fetching the transcript from YouTube…');
+    try {
+      const t = await window.claudeLocal.transcript(id);
+      cleaned = cleanUpload(str(t.text));
+      $('f-tr').value = cleaned; updateTrHint();
+      if (!str($('f-title').value) && t.title) $('f-title').value = t.title;
+      setRun('');
+    } catch (e) { setRun(errCopy(e), true); return; }
+  }
+  if (!cleaned || cleaned.split(' ').length < 80) {
+    setRun('Paste the transcript first. The summary is built from it, not from the link.', true);
+    $('f-tr').focus();
+    return;
+  }
+  if (state.sampleStatus === 'pending') { setRun('Claude is still connecting. Try again in a moment.', true); return; }
+  if (!sample || state.sampleStatus === 'off') { setRun('Summaries need Claude, which this view can’t reach.', true); return; }
+
+  const capped = capBytes(cleaned, MAX_TRANSCRIPT_BYTES);
+  const hints = { manager: str($('f-mgr').value), amc: str($('f-amc').value), title: str($('f-title').value), date: $('f-date').value || '' };
+  const ctl = new AbortController();
+  runCtl = ctl;
+  $('go').disabled = true; $('stop').hidden = false;
+  const t0 = Date.now();
+  setRun('Reading the transcript…');
+  const tick = setInterval(() => setRun(`Reading the transcript… ${Math.round((Date.now() - t0) / 1000)}s`), 1000);
+  try {
+    const raw = await sample.json(buildPrompt(capped.text, hints), { signal: ctl.signal, cache: false });
+    clearInterval(tick);
+    setRun('Saving…');
+    const s = normalizeSummary(raw);
+    const doc = {
+      videoId: id,
+      url: 'https://www.youtube.com/watch?v=' + id,
+      title: hints.title,
+      manager: hints.manager || s.fund_manager || 'Unknown speaker',
+      amc: hints.amc || s.amc || '',
+      date: hints.date || s.interview_date || '',
+      stance: s.market_stance,
+      summary: s,
+      transcriptCut: capped.cut,
+      transcriptInfo: { has: true, lang: detectLang(capped.text), english: false, words: wordCount(capped.text), savedAt: new Date().toISOString() },
+      addedAt: new Date().toISOString()
+    };
+    state.justSaved = id;
+    await saveVideo(id, doc, capped.text);
+    resetAddForm();
+    setRun('');
+    openVideo(id);
+  } catch (e) {
+    clearInterval(tick);
+    state.justSaved = null;
+    if (e && e.code === 'cancelled') setRun('Stopped.');
+    else setRun(errCopy(e), true);
+    noteSampleOff(e);
+  } finally {
+    $('go').disabled = false; $('stop').hidden = true; runCtl = null;
+  }
+}
+
+async function resummarize(v) {
+  if (!sample || (state.resumm && state.resumm.running)) return;
+  const ctl = new AbortController();
+  state.resumm = { id: v.id, running: true, msg: 'Loading the transcript…', ctl, bad: false };
+  renderLibrary();
+  let text = '';
+  try {
+    if (db) {
+      const snap = await db.collection('transcripts').doc(v.id).get();
+      text = snap.exists ? str((snap.data() || {}).text) : '';
+      const en = await db.collection('translations').doc(v.id).get().catch(() => null);
+      if (en && en.exists && str((en.data() || {}).text)) text = str(en.data().text);
+    } else text = localTranslations.get(v.id) || localTranscripts.get(v.id) || '';
+  } catch (e) { text = ''; }
+  if (!text) {
+    state.resumm = { id: v.id, running: false, msg: 'No saved transcript for this video. Use the Transcript button to paste or upload one.', bad: true };
+    renderLibrary();
+    return;
+  }
+  const t0 = Date.now();
+  state.resumm.msg = 'Reading the transcript…';
+  renderLibrary();
+  const tick = setInterval(() => {
+    if (state.resumm && state.resumm.running) {
+      state.resumm.msg = `Reading the transcript… ${Math.round((Date.now() - t0) / 1000)}s`;
+      const el = $('resumm-status');
+      if (el) el.textContent = state.resumm.msg;
+    }
+  }, 1000);
+  try {
+    const hints = { manager: v.manager === 'Unknown speaker' ? '' : str(v.manager), amc: str(v.amc), title: str(v.title) };
+    const s = normalizeSummary(await sample.json(buildPrompt(text, hints), { signal: ctl.signal, cache: false }));
+    if (db) await db.collection('videos').doc(v.id).update({ summary: s, stance: s.market_stance, resummarizedAt: new Date().toISOString() });
+    else Object.assign(v, { summary: s, stance: s.market_stance });
+    state.resumm = null;
+  } catch (e) {
+    state.resumm = e && e.code === 'cancelled' ? null : { id: v.id, running: false, msg: errCopy(e), bad: true };
+    noteSampleOff(e);
+  } finally {
+    clearInterval(tick);
+    renderLibrary();
+  }
+}
+
+async function deleteVideo(v) {
+  if (!state.armedDelete) {
+    state.armedDelete = true;
+    renderLibrary();
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => {
+      if (state.armedDelete) { state.armedDelete = false; if (state.openId === v.id && !state.editing) renderLibrary(); }
+    }, 4000);
+    return;
+  }
+  state.armedDelete = false;
+  clearTimeout(armTimer);
+  try {
+    if (db) {
+      await db.collection('videos').doc(v.id).delete();
+      db.collection('transcripts').doc(v.id).delete().catch(() => {});
+      db.collection('translations').doc(v.id).delete().catch(() => {});
+    } else {
+      state.videos = state.videos.filter(x => x.id !== v.id);
+      localTranscripts.delete(v.id);
+      localTranslations.delete(v.id);
+    }
+    state.openId = null;
+    renderLibrary();
+  } catch (e) {
+    const el = $('resumm-status');
+    if (el) { el.className = 'status bad'; el.textContent = errCopy(e); }
+  }
+}
+
+function renderAnswer(text) {
+  const out = [];
+  let ul = null;
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t) { ul = null; continue; }
+    const m = t.match(/^[-*•]\s+(.*)$/);
+    const clean = s => s.replace(/\*\*/g, '').replace(/^#+\s*/, '');
+    if (m) {
+      if (!ul) { ul = h('ul'); out.push(ul); }
+      ul.append(h('li', null, clean(m[1])));
+    } else {
+      ul = null;
+      out.push(h('p', null, clean(t)));
+    }
+  }
+  $('answer').replaceChildren(...out);
+}
+
+async function runAsk() {
+  if (askCtl) return;
+  const q = str($('askq').value);
+  if (!q) { $('askq').focus(); return; }
+  if (!state.videos.length) { setAsk('Add a few videos first. Answers come from your saved summaries.', true); return; }
+  if (state.sampleStatus === 'pending') { setAsk('Claude is still connecting. Try again in a moment.', true); return; }
+  if (!sample || state.sampleStatus === 'off') { setAsk('Answers need Claude, which this view can’t reach.', true); return; }
+  const ctl = new AbortController();
+  askCtl = ctl;
+  $('askGo').disabled = true; $('askStop').hidden = false;
+  setAsk('');
+  const ans = $('answer');
+  ans.hidden = false;
+  ans.replaceChildren(h('p', { class: 'muted' }, 'Thinking…'));
+  const { ctx, n } = libraryContext();
+  try {
+    await sample(askPrompt(q, ctx, n), { signal: ctl.signal, cache: false, onText: ({ text }) => renderAnswer(text) });
+  } catch (e) {
+    const cancelled = e && e.code === 'cancelled';
+    if (e && e.text && e.code !== 'refused') renderAnswer(e.text);
+    else if (!cancelled || !(e && e.text)) ans.hidden = true;
+    setAsk(cancelled ? 'Stopped.' : errCopy(e), !cancelled);
+    noteSampleOff(e);
+  } finally {
+    $('askGo').disabled = false; $('askStop').hidden = true; askCtl = null;
+  }
+}
+
+/* ---------- watchlist ---------- */
+const YT_PERIOD = { week: 'EgIIAw%253D%253D', month: 'EgIIBA%253D%253D' };
+const ytSearchUrl = (name, period) => 'https://www.youtube.com/results?search_query=' + encodeURIComponent('"' + name + '"') + '&sp=' + YT_PERIOD[period];
+
+function setWatch(msg, bad) {
+  const el = $('watchStatus');
+  el.className = 'status' + (bad ? ' bad' : '');
+  el.textContent = msg;
+}
+function managerStats(name) {
+  const k = mkey(name);
+  const vids = state.videos.filter(v => mkey(v.manager) === k).sort(byNewest);
+  return { n: vids.length, latest: vids[0] || null };
+}
+function watchRow(m) {
+  const { n, latest } = managerStats(m.name);
+  const st = latest ? (STANCES[latest.stance] || STANCES.neutral) : null;
+  const last = latest ? sortKey(latest) : '';
+  const age = isDate(last) ? Math.floor((Date.now() - new Date(last + 'T00:00:00').getTime()) / 86400000) : null;
+  const armed = state.watchArmed === mkey(m.name);
+  return h('div', { class: 'wrow' },
+    h('div', null,
+      h('p', { class: 'wname' }, m.name),
+      (m.firm || m.role) ? h('p', { class: 'wfirm' }, [m.firm, m.role].filter(Boolean).join(', ')) : null,
+      h('p', { class: 'imeta' },
+        h('span', null, n ? `${n} video${n === 1 ? '' : 's'}, latest ${fmtDate(last)}` : 'No videos yet'),
+        st ? stanceChip(st) : null,
+        age != null && age > 30 ? h('span', { class: 'stale' }, `Nothing added in ${age} days`) : null)),
+    h('div', { class: 'iact' },
+      h('span', { class: 'ygroup' },
+        h('span', { class: 'ylabel' }, 'YouTube'),
+        h('a', { class: 'btn ghost', href: ytSearchUrl(m.name, 'week'), target: '_blank', rel: 'noopener noreferrer', title: 'Videos uploaded this week' }, 'This week'),
+        h('a', { class: 'btn ghost', href: ytSearchUrl(m.name, 'month'), target: '_blank', rel: 'noopener noreferrer', title: 'Videos uploaded this month' }, 'This month')),
+      RO ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => addFor(m) }, 'Add video'),
+      n ? h('button', { class: 'btn ghost', type: 'button', onclick: () => viewManager(m) }, 'View') : null,
+      RO ? null : h('button', { class: 'btn danger' + (armed ? ' armed' : ''), type: 'button', disabled: state.watchSaving, onclick: () => removeManager(m) }, armed ? 'Confirm remove' : 'Remove')));
+}
+function renderWatch() {
+  const list = $('watchList');
+  $('w-add').disabled = state.dbOff || state.watchSaving;
+  if (state.dbOff) {
+    list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'The watchlist needs saving'), h('p', null, 'Open this page in Claude to keep a watchlist.')));
+    return;
+  }
+  if (!state.watchLoaded) { list.replaceChildren(h('p', { class: 'count' }, 'Loading the watchlist…')); return; }
+  if (!state.watch.length) {
+    list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No fund managers yet'), h('p', null, 'Add the managers you follow with the form below.')));
+    return;
+  }
+  list.replaceChildren(h('div', { class: 'ilist' }, state.watch.map(watchRow)));
+}
+async function saveWatch(next, okMsg) {
+  state.watchSaving = true;
+  renderWatch();
+  try {
+    await db.doc('config/watchlist').set({ managers: next, updatedAt: new Date().toISOString() });
+    setWatch(okMsg || '');
+    return true;
+  } catch (e) {
+    setWatch(errCopy(e), true);
+    return false;
+  } finally {
+    state.watchSaving = false;
+    renderWatch();
+  }
+}
+async function addManager() {
+  if (!db || state.watchSaving) return;
+  const name = str($('w-name').value), firm = str($('w-firm').value), role = str($('w-role').value);
+  if (!name) { setWatch('Enter the fund manager’s name.', true); $('w-name').focus(); return; }
+  if (state.watch.some(m => mkey(m.name) === mkey(name))) { setWatch(`${name} is already on the watchlist.`, true); return; }
+  const ok = await saveWatch([...state.watch, { name, firm, role }], `Added ${name}.`);
+  if (ok) ['w-name', 'w-firm', 'w-role'].forEach(id => { $(id).value = ''; });
+}
+async function removeManager(m) {
+  if (!db || state.watchSaving) return;
+  const k = mkey(m.name);
+  if (state.watchArmed !== k) {
+    state.watchArmed = k;
+    renderWatch();
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => { if (state.watchArmed === k) { state.watchArmed = null; renderWatch(); } }, 4000);
+    return;
+  }
+  state.watchArmed = null;
+  await saveWatch(state.watch.filter(x => mkey(x.name) !== k), `Removed ${m.name}. Their saved videos stay in the library.`);
+}
+function addFor(m) {
+  $('f-mgr').value = m.name;
+  $('f-amc').value = m.firm || '';
+  showTab('add');
+  $('f-url').focus();
+}
+function viewManager(m) {
+  state.manager = mkey(m.name);
+  state.openId = null;
+  state.editing = false;
+  showTab('library');
+  renderLibrary();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- say vs hold ---------- */
+const VERDICT = {
+  consistent: { label: 'Consistent', c: 'var(--up)', cs: 'var(--up-soft)' },
+  partly: { label: 'Partly', c: 'var(--flat)', cs: 'var(--flat-soft)' },
+  inconsistent: { label: 'Inconsistent', c: 'var(--down)', cs: 'var(--down-soft)' },
+  untestable: { label: 'Not testable', c: 'var(--muted)', cs: 'var(--surface-2)' }
+};
+const OVERALL = {
+  aligned: { label: 'Aligned', c: 'var(--up)', cs: 'var(--up-soft)' },
+  mostly: { label: 'Mostly aligned', c: 'var(--up)', cs: 'var(--up-soft)' },
+  mixed: { label: 'Mixed', c: 'var(--flat)', cs: 'var(--flat-soft)' },
+  contradicts: { label: 'Contradicts', c: 'var(--down)', cs: 'var(--down-soft)' },
+  early: { label: 'Too early to tell', c: 'var(--muted)', cs: 'var(--surface-2)' }
+};
+const CAP_COLORS = { large: 'var(--accent)', mid: 'var(--flat)', small: 'var(--up)', other: 'var(--muted)' };
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+const MAX_FACTSHEET_BYTES = 150000;
+const CHECK_WINDOW_DAYS = 365;
+const asObj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+const num = v => {
+  const n = typeof v === 'number' ? v : parseFloat(str(v).replace(/[%,\s]/g, ''));
+  return Number.isFinite(n) && n >= -5 && n <= 150 ? Math.round(n * 100) / 100 : null;
+};
+const pct = n => n == null ? '—' : (Math.round(n * 100) / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+const slug = s => str(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'x';
+const daysBetween = (a, b) => Math.abs(new Date(a + 'T00:00:00') - new Date(b + 'T00:00:00')) / 86400000;
+const monthLabel = d => isDate(d) ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : '';
+
+function normVerdict(s) {
+  s = str(s).toLowerCase();
+  if (/^(consist|yes|match|align)/.test(s)) return 'consistent';
+  if (/^(partl|mixed|some)/.test(s)) return 'partly';
+  if (/^(incons|contra|no\b|mismatch)/.test(s)) return 'inconsistent';
+  return 'untestable';
+}
+function normOverall(s) {
+  s = str(s).toLowerCase();
+  if (/^mostly/.test(s)) return 'mostly';
+  if (/^align/.test(s)) return 'aligned';
+  if (/^mix/.test(s)) return 'mixed';
+  if (/^contra|^incons/.test(s)) return 'contradicts';
+  return 'early';
+}
+
+/* -- data -- */
+function normPortfolio(raw, hints) {
+  const r = asObj(raw), c = asObj(r.cap_split);
+  const byW = (a, b) => (b.weight || 0) - (a.weight || 0);
+  return {
+    fund: str(hints.fund) || txt(r.fund_name),
+    asOf: isDate(str(r.as_of)) ? str(r.as_of) : '',
+    category: txt(r.category), benchmark: txt(r.benchmark), aum: txt(r.aum), mandate: txt(r.mandate),
+    cap: { large: num(c.large), mid: num(c.mid), small: num(c.small), basis: txt(c.basis) },
+    cash: num(r.cash),
+    other: arr(r.other_assets).map(asObj).filter(x => txt(x.label) && num(x.weight) != null).slice(0, 12)
+      .map(x => ({ label: txt(x.label), weight: num(x.weight) })),
+    sectors: arr(r.sectors).map(asObj).filter(x => txt(x.name) && num(x.weight) != null).slice(0, 40)
+      .map(x => ({ name: txt(x.name), weight: num(x.weight), bench: num(x.benchmark_weight) })).sort(byW),
+    holdings: arr(r.holdings).map(asObj).filter(x => txt(x.name) && num(x.weight) != null).slice(0, 80)
+      .map(x => ({ name: txt(x.name), weight: num(x.weight), sector: txt(x.sector) })).sort(byW),
+    holdingsComplete: r.holdings_complete === true,
+    notes: txt(r.notes)
+  };
+}
+function normCheck(raw) {
+  const r = asObj(raw);
+  return {
+    overall: normOverall(r.overall),
+    summary: txt(r.summary), mandate_note: txt(r.mandate_note), timing_note: txt(r.timing_note),
+    rows: arr(r.rows).map(asObj).filter(x => txt(x.claim)).slice(0, 20).map(x => ({
+      claim: txt(x.claim), said_on: isDate(str(x.said_on)) ? str(x.said_on) : '',
+      signal: /new/i.test(str(x.signal)) ? 'new' : 'held',
+      evidence: txt(x.evidence), verdict: normVerdict(x.verdict), why: txt(x.why)
+    })),
+    watch_next: arr(r.watch_next).map(txt).filter(Boolean).slice(0, 6)
+  };
+}
+function portfoliosFor(key) { return state.pfs.filter(p => mkey(p.manager) === key); }
+function fundsFor(key) {
+  const m = new Map();
+  portfoliosFor(key).forEach(p => { const k = mkey(p.fund); if (!m.has(k)) m.set(k, str(p.fund)); });
+  return [...m.values()].sort();
+}
+const byAsOf = (a, b) => str(b.asOf).localeCompare(str(a.asOf)) || str(b.addedAt).localeCompare(str(a.addedAt));
+function snapshots(key, fund) { return portfoliosFor(key).filter(p => mkey(p.fund) === mkey(fund)).sort(byAsOf); }
+function previousOf(pf) {
+  return snapshots(mkey(pf.manager), pf.fund).find(p => str(p.asOf) < str(pf.asOf)) || null;
+}
+function videosForCheck(pf) {
+  const k = mkey(pf.manager);
+  return state.videos.filter(v => mkey(v.manager) === k)
+    .filter(v => !isDate(pf.asOf) || !isDate(sortKey(v)) || daysBetween(sortKey(v), pf.asOf) <= CHECK_WINDOW_DAYS)
+    .sort(byNewest).slice(0, 4);
+}
+function checkStale(pf, ck) {
+  if (!ck) return false;
+  const used = new Set(arr(ck.videoIds));
+  return videosForCheck(pf).some(v => !used.has(v.id));
+}
+function tallyOf(ck) {
+  const t = { consistent: 0, partly: 0, inconsistent: 0, untestable: 0 };
+  arr(ck && ck.rows).forEach(r => { t[normVerdict(r.verdict)]++; });
+  return t;
+}
+const rank = m => m.ck ? 3 : m.latest && m.nv ? 2 : m.latest ? 1 : 0;
+function holdManagers() {
+  const m = new Map();
+  const add = (name, firm) => {
+    const k = mkey(name);
+    if (!k) return null;
+    if (!m.has(k)) m.set(k, { key: k, name: str(name), firm: str(firm) });
+    return m.get(k);
+  };
+  state.pfs.forEach(p => add(p.manager, ''));
+  state.videos.forEach(v => { const e = add(v.manager, v.amc); if (e && !e.firm) e.firm = str(v.amc); });
+  return [...m.values()].map(e => {
+    const pfs = portfoliosFor(e.key).sort(byAsOf);
+    const latest = pfs[0] || null;
+    const ck = latest ? state.checks.find(c => c.id === latest.id) : null;
+    const nv = state.videos.filter(v => mkey(v.manager) === e.key).length;
+    return Object.assign(e, { latest, ck, nv, funds: fundsFor(e.key) });
+  }).sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
+}
+
+/* -- prompts -- */
+const PF_SCHEMA = `{
+  "fund_name": "scheme or strategy name as printed",
+  "as_of": "portfolio date as YYYY-MM-DD, or \\"\\" if not printed",
+  "category": "e.g. Small Cap Fund, Flexi Cap Fund, Sectoral - Banking & Financial Services, PMS multi cap",
+  "benchmark": "as printed, or \\"\\"",
+  "aum": "as printed with units, or \\"\\"",
+  "mandate": "the investment limit the category or document sets, e.g. at least 65% in small caps, or \\"\\"",
+  "cap_split": {"large": number or null, "mid": number or null, "small": number or null, "basis": "of equity | of net assets | \\"\\""},
+  "cash": number or null,
+  "other_assets": [{"label": "e.g. Overseas equity, REITs/InvITs, Debt, Arbitrage", "weight": number}],
+  "sectors": [{"name": "sector as printed", "weight": number, "benchmark_weight": number or null}],
+  "holdings": [{"name": "company", "weight": number, "sector": "as printed, or \\"\\""}],
+  "holdings_complete": true or false,
+  "notes": "anything missing or ambiguous, and any figure read from a chart"
+}`;
+
+function pfPrompt(text, hints, hasImages) {
+  return `Extract the portfolio of one fund from this ${hints.kind === 'PMS' ? 'PMS strategy factsheet' : 'mutual fund factsheet'}${hasImages ? ' (the page images are attached; the extracted text is below)' : ''}.
+
+Fund to extract: ${hints.fund || '(the fund this document is about)'}
+Fund manager: ${hints.manager || '(not given)'}
+
+Rules:
+- Copy numbers exactly as printed, as plain percentages (7.49, not "7.49%"). Never estimate, derive or fill a gap. Use null or [] when the document does not show something.
+- If the document covers several funds, use only the fund named above.
+- cash: cash, TREPS, net current assets and money-market instruments, only if printed.
+- holdings: every holding shown, largest first, up to 60. holdings_complete is true only if the full portfolio is shown.
+- sectors: as printed by the fund house. Include benchmark weights only if the document prints them.
+- If a figure is read from a chart rather than a table, say so in notes.
+
+Reply with only one JSON object of this shape:
+${PF_SCHEMA}
+
+Document text:
+"""
+${text || '(no text layer; read the attached page images)'}
+"""`;
+}
+
+function pfText(p, label) {
+  const cap = asObj(p.cap);
+  const capLine = ['large', 'mid', 'small'].filter(k => cap[k] != null).map(k => `${k} ${cap[k]}%`).join(', ');
+  return [
+    `### ${label}: ${str(p.fund)}, portfolio as of ${str(p.asOf) || 'unknown date'}`,
+    `Type: ${p.kind === 'PMS' ? 'PMS' : 'Mutual fund'}${p.category ? `; category: ${p.category}` : ''}${p.benchmark ? `; benchmark: ${p.benchmark}` : ''}`,
+    p.mandate ? `Mandate: ${p.mandate}` : '',
+    capLine ? `Market cap split${cap.basis ? ` (${cap.basis})` : ''}: ${capLine}` : 'Market cap split: not shown',
+    `Cash and money market: ${p.cash != null ? p.cash + '%' : 'not shown'}`,
+    arr(p.other).length ? `Other assets: ${arr(p.other).map(o => `${o.label} ${o.weight}%`).join('; ')}` : '',
+    arr(p.sectors).length ? `Sectors: ${arr(p.sectors).map(s => `${s.name} ${s.weight}%${s.bench != null ? ` (benchmark ${s.bench}%)` : ''}`).join('; ')}` : 'Sectors: not shown',
+    arr(p.holdings).length ? `Holdings (${p.holdingsComplete ? 'complete list' : `top ${arr(p.holdings).length} only`}): ${arr(p.holdings).map(x => `${x.name} ${x.weight}%${x.sector ? ` [${x.sector}]` : ''}`).join('; ')}` : 'Holdings: not shown',
+    p.notes ? `Notes: ${p.notes}` : ''
+  ].filter(Boolean).join('\n');
+}
+
+function claimsText(v) {
+  const s = toV2(v.summary), e = s.ending || {}, cap = s.cap_view || {};
+  const capLine = ['large', 'mid', 'small'].filter(k => cap[k]).map(k => `${k} caps ${cap[k]}`).join(', ');
+  return [
+    `### Interview on ${sortKey(v) || 'unknown date'}${v.title ? ` ("${str(v.title)}")` : ''}`,
+    `Overall stance: ${v.stance || 'neutral'}${s.stance_reason ? ` (${s.stance_reason})` : ''}`,
+    s.headline ? `Bottom line: ${s.headline}` : '',
+    capLine || cap.note ? `Market cap view: ${capLine || 'none stated'}${cap.note ? ` (${cap.note})` : ''}` : '',
+    pts(s.valuation).length ? `Valuation: ${pts(s.valuation).join(' | ')}` : '',
+    arr(s.sectors).length ? `Sectors: ${arr(s.sectors).map(x => `${x.sector}: ${x.view}${x.why ? ` (${x.why})` : ''}`).join('; ')}` : '',
+    arr(s.companies).length ? `Companies: ${arr(s.companies).map(x => `${x.name}: ${x.view}${x.why ? ` (${x.why})` : ''}`).join('; ')}` : '',
+    arr(e.points).length ? `Key points: ${arr(e.points).join(' | ')}` : '',
+    e.changed_view ? `Changed view: ${e.changed_view}` : '',
+    e.summary ? `Summary: ${e.summary}` : ''
+  ].filter(Boolean).join('\n');
+}
+
+const CHECK_SCHEMA = `{
+  "overall": "aligned | mostly aligned | mixed | contradicts | too early to tell",
+  "summary": "2-3 sentences: does the portfolio back up what they say, and the main exception",
+  "mandate_note": "what the fund's mandate forces, so those weights were not counted as evidence, or \\"\\"",
+  "timing_note": "one sentence on how the interview dates relate to the portfolio date",
+  "rows": [{
+    "claim": "what they said, short, in their terms",
+    "said_on": "YYYY-MM-DD of the interview",
+    "signal": "describes holdings | new call",
+    "evidence": "what the portfolio shows, with the numbers",
+    "verdict": "consistent | partly | inconsistent | not testable",
+    "why": "one line"
+  }],
+  "watch_next": ["what to look for in the next factsheet"]
+}`;
+
+function checkPrompt(pf, prev, vids) {
+  return `You check whether an Indian fund manager's portfolio backs up what they say in interviews. The reader is a wealth manager deciding whether to trust this manager's public views. Be strict and specific.
+
+Fund manager: ${str(pf.manager)}
+
+${vids.map(claimsText).join('\n\n')}
+
+${pfText(pf, 'Current portfolio')}
+${prev ? '\n' + pfText(prev, 'Previous portfolio of the same fund') : ''}
+
+Method:
+1. Turn what they said into testable claims about the portfolio: market-cap tilt, sectors they like or avoid, named stocks with a view, cash level or overall caution, and any change they say they made. Skip macro opinions that imply nothing about the portfolio. Use at most 12 claims, most important first.
+2. Judge each claim with the numbers. Quote the weights in "evidence".
+3. Mandate: weights the fund's mandate forces are not evidence. A small cap fund holding 90% small caps, or a banking fund holding 95% financials, says nothing about the manager's view; judge only the tilts the manager could choose.
+4. Benchmark: if benchmark weights are given, judge overweight or underweight against them. If not, you may use rough knowledge of the benchmark's weights, but say "approx." and give at most "partly" when the verdict depends on it.
+5. Timing: if an interview is after the portfolio date, a new call cannot show yet; mark it "not testable" and add it to watch_next. If a previous portfolio is given, judge direction of change, and remember weights also move with prices.
+6. A named stock missing from a list that is not complete is "not testable", not "inconsistent".
+7. Signal: "describes holdings" when the claim explains what they already own; "new call" when it says they are buying, selling, or would change something. Agreement on described holdings is weak evidence of conviction; new calls are the real test.
+8. Overall: "contradicts" if any important claim is clearly contradicted; "too early to tell" if most claims are not testable.
+
+Reply with only one JSON object of this shape:
+${CHECK_SCHEMA}`;
+}
+
+/* -- reading files -- */
+let pdfjsPromise = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (!pdfjsPromise) pdfjsPromise = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = PDFJS + 'pdf.min.js';
+    s.onload = () => {
+      if (!window.pdfjsLib) { pdfjsPromise = null; rej({ code: 'pdf_lib' }); return; }
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+      res(window.pdfjsLib);
+    };
+    s.onerror = () => { pdfjsPromise = null; rej({ code: 'pdf_lib' }); };
+    document.head.append(s);
+  });
+  return pdfjsPromise;
+}
+function parsePages(spec, n) {
+  spec = str(spec);
+  if (!spec) return Array.from({ length: n }, (_, i) => i + 1);
+  const out = new Set();
+  for (const part of spec.split(/[,\s]+/).filter(Boolean)) {
+    const m = part.match(/^(\d+)(?:-(\d+))?$/);
+    if (!m) return null;
+    let a = +m[1], b = m[2] ? +m[2] : a;
+    if (a > b) [a, b] = [b, a];
+    for (let p = Math.max(1, a); p <= Math.min(b, n); p++) out.add(p);
+  }
+  return [...out].sort((x, y) => x - y);
+}
+async function readPdf(file, pageSpec, maxImages, onStep, signal) {
+  const lib = await loadPdfJs();
+  let pdf;
+  try { pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; }
+  catch (e) { throw { code: 'pdf_unreadable' }; }
+  const pages = parsePages(pageSpec, pdf.numPages);
+  if (!pages || !pages.length) throw { code: 'bad_pages', n: pdf.numPages };
+  let text = '';
+  const images = [];
+  for (const p of pages) {
+    if (signal.aborted) throw { code: 'cancelled' };
+    onStep(`Reading page ${p} of ${pdf.numPages}…`);
+    const page = await pdf.getPage(p);
+    const tc = await page.getTextContent();
+    text += `\n--- Page ${p} ---\n` + tc.items.map(it => (it.str || '') + (it.hasEOL ? '\n' : ' ')).join('');
+    if (images.length < maxImages) {
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: Math.min(2, 1400 / vp1.width) });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.85));
+      if (blob) images.push(blob);
+    }
+  }
+  return { text: text.replace(/[ \t]+/g, ' ').trim(), images, numPages: pdf.numPages, used: pages.length };
+}
+
+/* -- rendering -- */
+function setHoldStatus(msg, bad) {
+  const el = $('holdStatus');
+  if (!el) return;
+  el.className = 'status' + (bad ? ' bad' : '');
+  el.textContent = msg;
+}
+function vchip(def) { return h('span', { class: 'vchip', vars: { '--c': def.c, '--cs': def.cs } }, def.label); }
+function tallyLine(ck) {
+  const t = tallyOf(ck);
+  return h('span', { class: 'tallies' }, Object.entries(t).filter(([, n]) => n).map(([k, n]) =>
+    h('span', { vars: { '--c': VERDICT[k].c } }, h('b', null, n), ' ', VERDICT[k].label.toLowerCase())));
+}
+
+function renderHold() {
+  const main = $('holdMain');
+  if (!main) return;
+  if (state.hold.view === 'add') {
+    if (!$('pf-mgr')) main.replaceChildren(addPortfolioView());
+    else refreshAddLists();
+    return;
+  }
+  if (state.dbOff) {
+    main.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'Say vs hold needs saving'), h('p', null, 'Open this page in Claude to keep portfolios and checks.')));
+    return;
+  }
+  if (!state.pfLoaded || !state.loaded) { main.replaceChildren(h('p', { class: 'count' }, 'Loading…')); return; }
+  main.replaceChildren(state.hold.view === 'manager' ? managerView() : holdListView());
+}
+
+function holdListView() {
+  const ms = holdManagers();
+  const head = h('div', { class: 'hhead' },
+    h('div', null,
+      h('h2', null, 'Say vs hold'),
+      h('p', { class: 'sub' }, 'Does each fund manager’s portfolio back up what they say? Add their latest factsheet and it’s checked against their saved interviews.')),
+    RO ? null : h('button', { class: 'btn', type: 'button', onclick: () => openAdd({}) }, 'Add a portfolio'));
+  if (!ms.length) {
+    return h('div', null, head, h('div', { class: 'empty' }, h('h2', null, 'Nothing to check yet'),
+      h('p', null, 'Add interviews in the library and a factsheet for the same manager. The check compares the two.')));
+  }
+  return h('div', null, head, h('div', { class: 'ilist' }, ms.map(m => {
+    const pf = m.latest;
+    const stale = pf && m.ck && checkStale(pf, m.ck);
+    return h('div', { class: 'hrow' },
+      h('div', null,
+        h('p', { class: 'wname' }, m.name),
+        h('p', { class: 'wfirm' }, pf ? `${m.funds.join(', ')}, portfolio as of ${fmtDate(pf.asOf)}` : (m.firm || 'No portfolio yet')),
+        h('p', { class: 'imeta' },
+          m.ck ? vchip(OVERALL[normOverall(m.ck.overall)]) : null,
+          m.ck ? tallyLine(m.ck) : null,
+          !pf ? h('span', null, `${m.nv} interview${m.nv === 1 ? '' : 's'}, no portfolio`) : null,
+          pf && !m.ck && m.nv ? h('span', null, 'Not checked yet') : null,
+          pf && !m.nv ? h('span', null, 'No interviews to check against') : null,
+          stale ? h('span', { class: 'warn' }, 'Newer interview since this check') : null)),
+      h('div', { class: 'iact' },
+        pf ? h('button', { class: 'btn ghost', type: 'button', onclick: () => openHoldManager(m.key) }, 'Open') : null,
+        RO ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => openAdd({ manager: m.name, fund: m.funds[0] || '' }) }, pf ? 'Add newer factsheet' : 'Add portfolio')));
+  })));
+}
+
+function openHoldManager(key, fund) {
+  state.hold = { view: 'manager', manager: key, fund: fund || '', pfId: '', armed: false };
+  showTab('hold');
+  renderHold();
+  window.scrollTo(0, 0);
+}
+function openAdd(pre) {
+  state.hold = { view: 'add', pre: pre || {} };
+  showTab('hold');
+  $('holdMain').replaceChildren(addPortfolioView());
+  window.scrollTo(0, 0);
+}
+function backToHoldList() {
+  if (state.pfBusy) state.pfBusy.ctl.abort();
+  state.hold = { view: 'list' };
+  renderHold();
+}
+
+function managerView() {
+  const key = state.hold.manager;
+  const funds = fundsFor(key);
+  const back = h('button', { class: 'back', type: 'button', onclick: backToHoldList }, 'Back to Say vs hold');
+  if (!funds.length) return h('div', null, back, h('p', { class: 'count' }, state.hold.justSaved ? 'Saving…' : 'No portfolio saved for this manager.'));
+  const fund = funds.find(f => mkey(f) === mkey(state.hold.fund)) || funds[0];
+  const snaps = snapshots(key, fund);
+  const pf = snaps.find(p => p.id === state.hold.pfId) || snaps[0];
+  const prev = previousOf(pf);
+  const ck = state.checks.find(c => c.id === pf.id) || null;
+  const name = str(pf.manager);
+  const vids = videosForCheck(pf);
+  const busy = state.pfBusy && state.pfBusy.id === pf.id;
+
+  const header = h('div', { class: 'mhead' },
+    h('h2', null, name),
+    h('p', null, [fund, pf.kind === 'PMS' ? 'PMS' : 'Mutual fund'].join(', ')),
+    funds.length > 1 ? h('div', { class: 'fundpick' }, funds.map(f => h('button', {
+      type: 'button', 'aria-pressed': String(f === fund), onclick: () => { state.hold.fund = f; state.hold.pfId = ''; renderHold(); }
+    }, f))) : null,
+    snaps.length > 1 ? h('div', { class: 'fundpick' }, snaps.map(s => h('button', {
+      type: 'button', 'aria-pressed': String(s.id === pf.id), onclick: () => { state.hold.pfId = s.id; renderHold(); }
+    }, monthLabel(s.asOf)))) : null);
+
+  // verdict card
+  let verdict;
+  const actions = h('div', { class: 'runrow', style: 'margin-top:14px' },
+    vids.length && !RO ? h('button', { class: 'btn' + (ck ? ' ghost' : ''), type: 'button', disabled: !!state.pfBusy, onclick: () => runCheck(pf) }, busy ? 'Checking…' : ck ? 'Run the check again' : 'Run the check') : null,
+    busy ? h('button', { class: 'btn ghost', type: 'button', onclick: () => state.pfBusy.ctl.abort() }, 'Stop') : null,
+    h('span', { class: 'status' + (state.holdMsg && state.holdMsg.bad ? ' bad' : ''), id: 'holdStatus', role: 'status' }, busy ? state.pfBusy.msg : (state.holdMsg ? state.holdMsg.msg : '')));
+  if (!vids.length) {
+    verdict = h('div', { class: 'hcard' }, h('div', { class: 'hcard-top' },
+      h('h3', null, 'No interviews to check against'),
+      h('p', null, `Add a video of ${name} in the library from within a year of ${fmtDate(pf.asOf)}, then run the check.`),
+      RO ? null : h('div', { class: 'runrow', style: 'margin-top:12px' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { $('f-mgr').value = name; showTab('add'); $('f-url').focus(); } }, 'Add a video'))));
+  } else if (!ck) {
+    verdict = h('div', { class: 'hcard' }, h('div', { class: 'hcard-top' },
+      h('h3', null, 'Not checked yet'),
+      h('p', null, `${vids.length} interview${vids.length === 1 ? '' : 's'} to check against this portfolio.`), actions));
+  } else {
+    const ov = OVERALL[normOverall(ck.overall)];
+    const used = state.videos.filter(v => arr(ck.videoIds).includes(v.id)).sort(byNewest);
+    verdict = h('div', { class: 'hcard' },
+      h('div', { class: 'hcard-top verdict', vars: { '--c': ov.c } },
+        h('div', { class: 'imeta' }, vchip(ov), tallyLine(ck)),
+        h('p', { class: 'vsum' }, str(ck.summary) || 'No summary'),
+        str(ck.timing_note) ? h('p', { class: 'meta-line' }, str(ck.timing_note)) : null,
+        str(ck.mandate_note) ? h('p', { class: 'meta-line' }, 'Mandate: ' + str(ck.mandate_note)) : null,
+        h('p', { class: 'meta-line' }, `Checked ${fmtDate(str(ck.createdAt).slice(0, 10))} against ${used.length ? used.map(v => dateLabel(v)).join(', ') : 'interviews no longer in the library'}.`),
+        checkStale(pf, ck) ? h('p', { class: 'warn' }, 'A newer interview was added after this check. Run it again to include it.') : null,
+        actions),
+      h('div', { class: 'claims', role: 'table', 'aria-label': 'Claims checked' },
+        h('div', { class: 'claim headrow', role: 'row' }, h('span', null, 'What they said'), h('span', null, 'What the portfolio shows'), h('span', null, 'Verdict')),
+        arr(ck.rows).map(r => {
+          const vd = VERDICT[normVerdict(r.verdict)];
+          return h('div', { class: 'claim', role: 'row' },
+            h('div', { class: 'said' }, str(r.claim),
+              h('span', { class: 'when' }, isDate(r.said_on) ? fmtDate(r.said_on) : ''),
+              h('span', { class: 'sig' + (/new/i.test(str(r.signal)) ? ' new' : '') }, /new/i.test(str(r.signal)) ? 'New call' : 'Describes holdings')),
+            h('div', { class: 'ev' }, str(r.evidence) || '—', str(r.why) ? h('span', { class: 'why' }, str(r.why)) : null),
+            h('div', null, vchip(vd)));
+        })),
+      arr(ck.watch_next).length ? h('div', { class: 'hfoot' }, h('h4', null, 'Watch in the next factsheet'), h('ul', null, arr(ck.watch_next).map(w => h('li', null, str(w))))) : null);
+  }
+
+  return h('div', null, back, header, verdict, portfolioCard(pf, prev));
+}
+
+function deltaTag(now, before) {
+  if (before == null || now == null) return null;
+  const d = Math.round((now - before) * 100) / 100;
+  if (Math.abs(d) < 0.01) return h('small', null, 'no change');
+  return h('small', { class: d > 0 ? 'up' : 'down' }, (d > 0 ? '+' : '−') + Math.abs(d).toFixed(2) + ' pp');
+}
+function barRows(items, prevItems, nameOf, subOf, limit, prevComplete) {
+  const max = Math.max(1, ...items.map(x => x.weight || 0));
+  const pm = new Map(arr(prevItems).map(x => [mkey(nameOf(x)), x.weight]));
+  return h('div', { class: 'bars' }, items.slice(0, limit).map(x => {
+    let tag = null;
+    if (prevItems) {
+      const k = mkey(nameOf(x));
+      if (pm.has(k)) tag = deltaTag(x.weight, pm.get(k));
+      else if (prevComplete) tag = h('small', { class: 'up' }, 'new');
+    }
+    return h('div', { class: 'bar-row' },
+      h('span', { class: 'nm', title: nameOf(x) }, nameOf(x), subOf && subOf(x) ? h('small', null, ' · ' + subOf(x)) : null),
+      h('span', { class: 'track', 'aria-hidden': 'true' }, h('span', { class: 'fill', style: `width:${Math.max(2, (x.weight / max) * 100)}%` })),
+      h('span', { class: 'val' }, pct(x.weight), tag));
+  }));
+}
+function portfolioCard(pf, prev) {
+  const cap = asObj(pf.cap);
+  const parts = ['large', 'mid', 'small'].filter(k => cap[k] != null && cap[k] > 0);
+  const capTotal = parts.reduce((s, k) => s + cap[k], 0);
+  const showAll = state.hold.allHoldings === pf.id;
+  const holds = arr(pf.holdings);
+  const exited = prev ? arr(prev.holdings).filter(x => !holds.some(y => mkey(y.name) === mkey(x.name)) && pf.holdingsComplete) : [];
+  const armed = state.hold.armed === pf.id;
+  return h('div', { class: 'hcard' },
+    h('div', { class: 'hcard-top' },
+      h('h3', null, `Portfolio as of ${fmtDate(pf.asOf)}`),
+      h('dl', { class: 'kv' },
+        pf.category ? [h('dt', null, 'Category'), h('dd', null, pf.category)] : null,
+        pf.mandate ? [h('dt', null, 'Mandate'), h('dd', null, pf.mandate)] : null,
+        pf.benchmark ? [h('dt', null, 'Benchmark'), h('dd', null, pf.benchmark)] : null,
+        pf.aum ? [h('dt', null, 'AUM'), h('dd', null, pf.aum)] : null,
+        pf.source ? [h('dt', null, 'Source'), h('dd', null, /^https:\/\//.test(pf.source) ? h('a', { href: pf.source, target: '_blank', rel: 'noopener noreferrer' }, 'Factsheet') : pf.source)] : null,
+        prev ? [h('dt', null, 'Compared with'), h('dd', null, fmtDate(prev.asOf))] : null),
+      pf.notes ? h('p', { class: 'mini' }, pf.notes) : null),
+    h('div', { class: 'pgrid' },
+      h('div', null,
+        h('h4', null, 'Market cap split'),
+        parts.length ? [
+          h('div', { class: 'capbar', role: 'img', 'aria-label': parts.map(k => `${k} ${pct(cap[k])}`).join(', ') },
+            parts.map(k => h('span', { style: `width:${(cap[k] / Math.max(capTotal, 100)) * 100}%;background:${CAP_COLORS[k]}` }))),
+          h('div', { class: 'caplegend' }, parts.map(k => h('span', null, h('i', { style: `background:${CAP_COLORS[k]}` }), `${cap1(k)} ${pct(cap[k])}`, prev && asObj(prev.cap)[k] != null ? h('span', { class: 'muted' }, ' (', deltaTag(cap[k], asObj(prev.cap)[k]), ')') : null))),
+          cap.basis ? h('p', { class: 'mini' }, 'Share ' + cap.basis + '.') : null
+        ] : h('p', { class: 'none' }, 'Not shown in the factsheet.'),
+        h('h4', { style: 'margin-top:20px' }, 'Cash and other assets'),
+        h('dl', { class: 'kv' },
+          h('dt', null, 'Cash and money market'), h('dd', null, pct(pf.cash), prev && prev.cash != null && pf.cash != null ? h('span', { class: 'muted' }, ' (', deltaTag(pf.cash, prev.cash), ')') : null),
+          arr(pf.other).map(o => [h('dt', null, o.label), h('dd', null, pct(o.weight))]))),
+      h('div', null,
+        h('h4', null, 'Sectors'),
+        arr(pf.sectors).length ? barRows(arr(pf.sectors), prev && arr(prev.sectors).length ? prev.sectors : null, x => x.name, x => x.bench != null ? `index ${pct(x.bench)}` : '', 15, true)
+          : h('p', { class: 'none' }, 'Not captured from this factsheet.'))),
+    h('div', { style: 'padding:18px 24px;border-top:1px solid var(--line)' },
+      h('h4', { style: 'font-size:.9rem;font-weight:700;margin:0 0 10px' }, `Holdings${pf.holdingsComplete ? '' : ` (top ${holds.length} shown)`}`),
+      holds.length ? barRows(holds, prev && arr(prev.holdings).length ? prev.holdings : null, x => x.name, x => x.sector, showAll ? 80 : 15, !!(prev && prev.holdingsComplete)) : h('p', { class: 'none' }, 'Not captured from this factsheet.'),
+      holds.length > 15 ? h('button', { class: 'linkbtn', type: 'button', style: 'margin-top:10px', onclick: () => { state.hold.allHoldings = showAll ? '' : pf.id; renderHold(); } }, showAll ? 'Show fewer' : `Show all ${holds.length}`) : null,
+      exited.length ? h('p', { class: 'mini' }, 'Exited since ' + fmtDate(prev.asOf) + ': ' + exited.map(x => `${x.name} (was ${pct(x.weight)})`).join(', ')) : null),
+    h('div', { class: 'actions' },
+      RO ? null : h('button', { class: 'btn ghost', type: 'button', onclick: () => openAdd({ manager: pf.manager, fund: pf.fund, kind: pf.kind }) }, 'Add newer factsheet'),
+      RO ? null : h('button', { class: 'btn danger' + (armed ? ' armed' : ''), type: 'button', disabled: !!state.pfBusy, onclick: () => deletePortfolio(pf) }, armed ? 'Confirm delete' : 'Delete this portfolio')));
+}
+
+/* -- add portfolio -- */
+function addPortfolioView() {
+  const pre = state.hold.pre || {};
+  const kindSeg = h('div', { class: 'seg', id: 'pf-kind', role: 'group', 'aria-label': 'Type' },
+    ['MF', 'PMS'].map(k => h('button', {
+      type: 'button', 'data-k': k, 'aria-pressed': String((pre.kind || 'MF') === k),
+      onclick: e => { document.querySelectorAll('#pf-kind button').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); }
+    }, k === 'MF' ? 'Mutual fund' : 'PMS')));
+  const view = h('div', null,
+    h('button', { class: 'back', type: 'button', onclick: backToHoldList }, 'Back to Say vs hold'),
+    h('div', { class: 'add' },
+      h('div', { class: 'panel stack' },
+        h('div', { class: 'grid2' },
+          h('div', { class: 'field' }, h('label', { for: 'pf-mgr' }, 'Fund manager'), h('input', { id: 'pf-mgr', type: 'text', list: 'pfMgrNames', autocomplete: 'off', value: str(pre.manager) })),
+          h('div', { class: 'field' }, h('label', { for: 'pf-fund' }, 'Fund or strategy'), h('input', { id: 'pf-fund', type: 'text', list: 'pfFundNames', autocomplete: 'off', value: str(pre.fund), placeholder: 'e.g. Tata Small Cap Fund' }))),
+        h('datalist', { id: 'pfMgrNames' }), h('datalist', { id: 'pfFundNames' }),
+        h('div', null, h('span', { class: 'flabel' }, 'Type'), kindSeg),
+        h('div', { class: 'dropzone' },
+          h('label', { for: 'pf-file', class: 'flabel' }, 'Factsheet (PDF) or screenshots'),
+          h('input', { id: 'pf-file', type: 'file', accept: '.pdf,application/pdf,image/png,image/jpeg,image/webp', multiple: true }),
+          h('div', { class: 'field', style: 'margin-top:12px' },
+            h('label', { for: 'pf-pages' }, 'Pages for this fund ', h('span', { class: 'opt' }, '(optional)')),
+            h('input', { id: 'pf-pages', type: 'text', placeholder: 'e.g. 14-15', autocomplete: 'off', inputmode: 'numeric' }),
+            h('div', { class: 'hint' }, 'For a fund house factsheet covering many funds, give just this fund’s pages. Leave blank for a one-fund factsheet.')),
+          h('label', { class: 'checkline', id: 'pf-img-line', hidden: true },
+            h('input', { type: 'checkbox', id: 'pf-img', checked: true }),
+            h('span', null, 'Also read the pages as pictures, for figures shown only in charts. Slower.'))),
+        h('details', { class: 'paste' },
+          h('summary', null, 'Or paste the factsheet text'),
+          h('textarea', { id: 'pf-text', placeholder: 'Paste holdings, sector weights and market-cap split here' })),
+        h('div', { class: 'runrow' },
+          h('button', { class: 'btn', id: 'pf-go', type: 'button', onclick: runExtract }, 'Read portfolio'),
+          h('button', { class: 'btn ghost', id: 'pf-stop', type: 'button', hidden: true, onclick: () => state.pfBusy && state.pfBusy.ctl.abort() }, 'Stop'),
+          h('span', { class: 'status', id: 'pf-status', role: 'status' })),
+        h('div', { id: 'pf-preview' })),
+      h('aside', { class: 'panel howto' },
+        h('h2', null, 'Where to get it'),
+        h('ol', null,
+          h('li', null, h('b', null, 'Mutual funds: '), 'the fund house’s monthly factsheet, from its website’s Downloads section. It is usually out by the 10th for the previous month.'),
+          h('li', null, h('b', null, 'PMS: '), 'the monthly factsheet or investor update the PMS sends you or publishes.'),
+          h('li', null, 'Upload the latest one each month. The check gets much better from the second month, when it can see what changed.')),
+        h('p', null, 'Check the numbers in the preview against the factsheet before saving. Figures read from charts are the most likely to be off.'))));
+  setTimeout(() => { refreshAddLists(); setupImageOption(); }, 0);
+  return view;
+}
+function refreshAddLists() {
+  const names = new Map();
+  [...state.watch.map(w => w.name), ...state.videos.map(v => str(v.manager)), ...state.pfs.map(p => str(p.manager))]
+    .filter(Boolean).forEach(n => { if (!names.has(mkey(n))) names.set(mkey(n), n); });
+  const ml = $('pfMgrNames'), fl = $('pfFundNames');
+  if (ml) ml.replaceChildren(...[...names.values()].sort().map(n => h('option', { value: n })));
+  if (fl) fl.replaceChildren(...[...new Set(state.pfs.map(p => str(p.fund)).filter(Boolean))].sort().map(n => h('option', { value: n })));
+}
+async function setupImageOption() {
+  const line = $('pf-img-line');
+  if (!line) return;
+  let caps = null;
+  if (sample && typeof sample.limits === 'function') caps = await sample.limits().catch(() => null);
+  state.imgCaps = caps && caps.images ? caps.images : null;
+  line.hidden = !state.imgCaps;
+}
+function setPf(msg, bad) {
+  const el = $('pf-status');
+  if (!el) return;
+  el.className = 'status' + (bad ? ' bad' : '');
+  el.textContent = msg;
+}
+function pfErr(e) {
+  switch (e && e.code) {
+    case 'pdf_lib': return 'The PDF reader didn’t load. Check your connection, or paste the factsheet text instead.';
+    case 'pdf_unreadable': return 'That PDF couldn’t be opened. It may be password-protected; paste the text or upload screenshots instead.';
+    case 'bad_pages': return `Use page numbers like 14-15 or 3,5. This PDF has ${e.n} pages.`;
+    case 'images_unavailable': return 'Pictures can’t be sent to Claude in this view. Untick the picture option or paste the text.';
+    case 'no_content': return 'Nothing readable came out of that file. Paste the factsheet text instead.';
+    default: return errCopy(e);
+  }
+}
+
+async function runExtract() {
+  if (state.pfBusy) return;
+  const manager = str($('pf-mgr').value), fund = str($('pf-fund').value);
+  const kindBtn = document.querySelector('#pf-kind button[aria-pressed="true"]');
+  const kind = kindBtn ? kindBtn.dataset.k : 'MF';
+  const files = [...($('pf-file').files || [])];
+  const pasted = str($('pf-text').value);
+  if (!manager) { setPf('Enter the fund manager’s name.', true); $('pf-mgr').focus(); return; }
+  if (!fund) { setPf('Enter the fund or strategy name.', true); $('pf-fund').focus(); return; }
+  if (!files.length && pasted.length < 200) { setPf('Choose the factsheet file, or paste its text.', true); return; }
+  if (!claudeReadyPf()) return;
+  const ctl = new AbortController();
+  state.pfBusy = { id: 'extract', ctl, msg: '' };
+  $('pf-go').disabled = true; $('pf-stop').hidden = false;
+  $('pf-preview').replaceChildren();
+  try {
+    const wantImages = !!(state.imgCaps && $('pf-img') && $('pf-img').checked);
+    const maxImages = wantImages ? Math.min(6, state.imgCaps.maxCount || 0) : 0;
+    let text = pasted, images = [], source = pasted ? 'Pasted text' : '';
+    const pdf = files.find(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+    const pics = files.filter(f => /^image\//.test(f.type));
+    if (pdf) {
+      setPf('Opening the PDF…');
+      const r = await readPdf(pdf, $('pf-pages').value, maxImages, setPf, ctl.signal);
+      text = [r.text, pasted].filter(Boolean).join('\n\n');
+      images = r.images;
+      source = `Uploaded ${pdf.name}` + (r.used < r.numPages ? `, pages ${str($('pf-pages').value)}` : '');
+      if (r.text.length < 300 && !images.length && !pasted) throw { code: 'no_content' };
+    } else if (pics.length) {
+      if (!state.imgCaps) throw { code: 'images_unavailable' };
+      images = pics.slice(0, state.imgCaps.maxCount || 1);
+      source = `Uploaded ${pics.length} screenshot${pics.length === 1 ? '' : 's'}`;
+    }
+    const capped = capBytes(text, MAX_FACTSHEET_BYTES);
+    const t0 = Date.now();
+    const tick = setInterval(() => setPf(`Reading the portfolio… ${Math.round((Date.now() - t0) / 1000)}s`), 1000);
+    let raw;
+    try {
+      raw = await sample.json(pfPrompt(capped.text, { manager, fund, kind }, images.length > 0),
+        Object.assign({ signal: ctl.signal, cache: false }, images.length ? { images } : {}));
+    } finally { clearInterval(tick); }
+    const p = normPortfolio(raw, { fund });
+    state.pfDraft = Object.assign(p, { manager, kind, source, truncated: capped.cut });
+    setPf('');
+    showPreview();
+  } catch (e) {
+    if (e && e.code === 'cancelled') setPf('Stopped.');
+    else setPf(pfErr(e), true);
+    noteSampleOff(e);
+  } finally {
+    state.pfBusy = null;
+    if ($('pf-go')) { $('pf-go').disabled = false; $('pf-stop').hidden = true; }
+  }
+}
+function claudeReadyPf() {
+  if (state.sampleStatus === 'pending') { setPf('Claude is still connecting. Try again in a moment.', true); return false; }
+  if (!sample || state.sampleStatus === 'off') { setPf('Reading a factsheet needs Claude, which this view can’t reach.', true); return false; }
+  return true;
+}
+function showPreview() {
+  const p = state.pfDraft;
+  const cap = p.cap;
+  const capLine = ['large', 'mid', 'small'].filter(k => cap[k] != null).map(k => `${cap1(k)} ${pct(cap[k])}`).join(', ');
+  const date = h('input', { type: 'date', id: 'pf-asof', value: p.asOf || '' });
+  const save = h('button', { class: 'btn', type: 'button', onclick: savePortfolio }, 'Save and check');
+  $('pf-preview').replaceChildren(h('div', { class: 'preview' },
+    h('h3', null, 'Check these numbers against the factsheet'),
+    h('div', { class: 'field', style: 'max-width:220px;margin-bottom:12px' },
+      h('label', { for: 'pf-asof' }, 'Portfolio as of'), date,
+      !p.asOf ? h('div', { class: 'hint bad' }, 'The date wasn’t found. Enter the portfolio date.') : null),
+    h('dl', { class: 'kv' },
+      h('dt', null, 'Fund'), h('dd', null, p.fund),
+      p.category ? [h('dt', null, 'Category'), h('dd', null, p.category)] : null,
+      h('dt', null, 'Market cap'), h('dd', null, capLine || 'Not found'),
+      h('dt', null, 'Cash'), h('dd', null, p.cash != null ? pct(p.cash) : 'Not found'),
+      h('dt', null, 'Sectors'), h('dd', null, p.sectors.length ? `${p.sectors.length}: ` + p.sectors.slice(0, 5).map(s => `${s.name} ${pct(s.weight)}`).join(', ') + (p.sectors.length > 5 ? '…' : '') : 'Not found'),
+      h('dt', null, 'Holdings'), h('dd', null, p.holdings.length ? `${p.holdings.length}${p.holdingsComplete ? ' (complete)' : ''}: ` + p.holdings.slice(0, 5).map(x => `${x.name} ${pct(x.weight)}`).join(', ') + (p.holdings.length > 5 ? '…' : '') : 'Not found')),
+    p.notes ? h('p', { class: 'mini' }, p.notes) : null,
+    p.truncated ? h('p', { class: 'mini' }, 'The text was long, so only its first part was read. Give the fund’s page numbers for a better read.') : null,
+    h('div', { class: 'runrow', style: 'margin-top:14px' }, save,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.pfDraft = null; $('pf-preview').replaceChildren(); } }, 'Discard'))));
+}
+
+async function savePortfolio() {
+  const p = state.pfDraft;
+  if (!p || !db) return;
+  const asOf = $('pf-asof').value;
+  if (!isDate(asOf)) { setPf('Enter the portfolio date before saving.', true); $('pf-asof').focus(); return; }
+  const id = `${slug(p.manager)}__${slug(p.fund)}__${asOf}`;
+  const doc = {
+    manager: p.manager, fund: p.fund, kind: p.kind, asOf,
+    category: p.category, benchmark: p.benchmark, aum: p.aum, mandate: p.mandate,
+    cap: p.cap, cash: p.cash, other: p.other, sectors: p.sectors, holdings: p.holdings,
+    holdingsComplete: p.holdingsComplete, notes: p.notes, source: p.source,
+    addedAt: new Date().toISOString()
+  };
+  setPf('Saving…');
+  try {
+    await db.collection('portfolios').doc(id).set(doc);
+    db.collection('checks').doc(id).delete().catch(() => {});
+    state.pfDraft = null;
+    const saved = Object.assign({ id }, doc);
+    state.holdMsg = null;
+    openHoldManager(mkey(p.manager), p.fund);
+    state.hold.pfId = id;
+    state.hold.justSaved = id;
+    renderHold();
+    if (videosForCheck(saved).length && sample && state.sampleStatus === 'ready') runCheck(saved);
+  } catch (e) {
+    setPf(errCopy(e), true);
+  }
+}
+
+async function runCheck(pf) {
+  if (state.pfBusy || !db) return;
+  if (state.sampleStatus !== 'ready' || !sample) { state.holdMsg = { msg: 'The check needs Claude, which this view can’t reach.', bad: true }; renderHold(); return; }
+  const vids = videosForCheck(pf);
+  if (!vids.length) return;
+  const prev = previousOf(pf);
+  const ctl = new AbortController();
+  state.pfBusy = { id: pf.id, ctl, msg: 'Comparing…' };
+  state.holdMsg = null;
+  renderHold();
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    if (state.pfBusy) { state.pfBusy.msg = `Comparing what they said with what they hold… ${Math.round((Date.now() - t0) / 1000)}s`; setHoldStatus(state.pfBusy.msg); }
+  }, 1000);
+  try {
+    const ck = normCheck(await sample.json(checkPrompt(pf, prev, vids), { signal: ctl.signal, cache: false }));
+    await db.collection('checks').doc(pf.id).set(Object.assign(ck, {
+      manager: str(pf.manager), fund: str(pf.fund), asOf: str(pf.asOf), prevAsOf: prev ? str(prev.asOf) : '',
+      videoIds: vids.map(v => v.id), createdAt: new Date().toISOString()
+    }));
+  } catch (e) {
+    if (!(e && e.code === 'cancelled')) state.holdMsg = { msg: errCopy(e), bad: true };
+    noteSampleOff(e);
+  } finally {
+    clearInterval(tick);
+    state.pfBusy = null;
+    renderHold();
+  }
+}
+
+async function deletePortfolio(pf) {
+  if (state.hold.armed !== pf.id) {
+    state.hold.armed = pf.id;
+    renderHold();
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => { if (state.hold.armed === pf.id) { state.hold.armed = false; renderHold(); } }, 4000);
+    return;
+  }
+  state.hold.armed = false;
+  try {
+    await db.collection('portfolios').doc(pf.id).delete();
+    db.collection('checks').doc(pf.id).delete().catch(() => {});
+    state.hold.pfId = '';
+    if (!portfoliosFor(state.hold.manager).some(p => p.id !== pf.id)) state.hold = { view: 'list' };
+    renderHold();
+  } catch (e) {
+    state.holdMsg = { msg: errCopy(e), bad: true };
+    renderHold();
+  }
+}
+
+function holdLink(key) {
+  const pfs = portfoliosFor(key).sort(byAsOf);
+  if (!pfs.length) return null;
+  const ck = state.checks.find(c => c.id === pfs[0].id);
+  return h('p', { class: 'pf-link' },
+    h('span', { class: 'muted' }, 'Say vs hold:'),
+    ck ? vchip(OVERALL[normOverall(ck.overall)]) : h('span', null, 'Not checked yet'),
+    h('span', { class: 'muted' }, `${monthLabel(pfs[0].asOf)} portfolio`),
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => openHoldManager(key) }, 'Open'));
+}
+
+/* ---------- startup ---------- */
+async function connect() {
+  const use = n => (window.claude && typeof window.claude.use === 'function')
+    ? Promise.resolve(window.claude.use(n)).catch(() => null)
+    : Promise.resolve(null);
+
+  use('sample').then(s => {
+    sample = s;
+    state.sampleStatus = s ? 'ready' : 'off';
+    renderNotices();
+    if (state.openId) renderLibrary();
+    if ($('pf-img-line')) setupImageOption();
+  });
+
+  const d = await use('db');
+  if (!d) {
+    state.dbOff = true; state.loaded = true;
+    renderNotices(); renderLibrary(); renderWatch(); renderHold();
+    return;
+  }
+  db = d;
+  const timer = setTimeout(() => {
+    if (!state.loaded || state.fromCache) {
+      state.loadNote = state.loaded
+        ? 'Your library can’t be refreshed right now, so it may be out of date.'
+        : 'Your library can’t be reached right now. It will load when the connection returns.';
+      renderNotices();
+    }
+  }, 10000);
+  db.collection('videos').onSnapshot(snap => {
+    state.fromCache = snap.metadata.fromCache;
+    if (!snap.metadata.fromCache) {
+      clearTimeout(timer);
+      if (state.loadNote) { state.loadNote = ''; renderNotices(); }
+    }
+    state.videos = snap.docs.map(doc => Object.assign({}, doc.data(), { id: doc.id }));
+    state.loaded = true;
+    renderLibrary();
+    renderWatch();
+    renderHold();
+    renderSectors();
+    renderTrList();
+    trRefreshMeta();
+    if (state.tab === 'add') updateUrlHint();
+  }, err => {
+    clearTimeout(timer);
+    state.loaded = true;
+    state.loadNote = errCopy(err);
+    renderNotices(); renderLibrary();
+  });
+  db.doc('config/watchlist').onSnapshot(snap => {
+    const data = snap.exists ? (snap.data() || {}) : {};
+    state.watch = arr(data.managers).filter(m => m && str(m.name))
+      .map(m => ({ name: str(m.name), firm: str(m.firm), role: str(m.role) }));
+    state.watchLoaded = true;
+    renderWatch();
+    renderFilters();
+    if (state.hold.view === 'add') renderHold();
+  }, err => {
+    state.watchLoaded = true;
+    setWatch(errCopy(err), true);
+    renderWatch();
+  });
+  db.collection('portfolios').onSnapshot(snap => {
+    state.pfs = snap.docs.map(doc => Object.assign({}, doc.data(), { id: doc.id }));
+    state.pfLoaded = true;
+    if (state.hold.justSaved && state.pfs.some(p => p.id === state.hold.justSaved)) state.hold.justSaved = '';
+    renderHold();
+    if (!state.openId) renderLibrary();
+  }, err => {
+    state.pfLoaded = true;
+    state.holdMsg = { msg: errCopy(err), bad: true };
+    renderHold();
+  });
+  db.collection('checks').onSnapshot(snap => {
+    state.checks = snap.docs.map(doc => Object.assign({}, doc.data(), { id: doc.id }));
+    renderHold();
+    if (!state.openId) renderLibrary();
+  }, () => {});
+}
+
+/* ---------- sector views ---------- */
+/* Managers name sectors in their own words, so each label is grouped into these rows by keyword.
+   A label can land in more than one row; labels that fit none go under Other themes. */
+const SECTOR_MAP = [
+  { id: 'banks', name: 'Banks', re: /\bbank|\blender/ },
+  { id: 'nbfc', name: 'NBFCs & microfinance', re: /nbfc|microfinance|housing finance/ },
+  { id: 'capmkt', name: 'Capital markets & AMCs', re: /capital market|\bamcs?\b|brok(?:ing|erage)|wealth manag|financiali[sz]ation/ },
+  { id: 'fin', name: 'Financials (broad)', re: /financ|insurance/, unless: ['banks', 'nbfc', 'capmkt', 'platforms'] },
+  { id: 'it', name: 'IT services', re: /\bit\b|software|information tech/ },
+  { id: 'platforms', name: 'Platforms & fintech', re: /platform|internet|consumer tech|fintech|new-age|food delivery|e-?commerce/ },
+  { id: 'fmcg', name: 'FMCG & staples', re: /fmcg|staples|consumer defensive|beverage/ },
+  { id: 'consumption', name: 'Consumption & discretionary', re: /consum|discretionary|durable|retail|paint|hotel|leisure/, not: /consumer tech|consumer defensive/ },
+  { id: 'autos', name: 'Autos, EVs & auto parts', re: /\bauto|\bevs?\b|vehicle|two-wheeler|\bcars?\b/ },
+  { id: 'mfg', name: 'Manufacturing & capital goods', re: /manufactur|capital goods|capex|engineering|forging|casting|industrial|picks-and-shovels|import substitution/ },
+  { id: 'power', name: 'Power, T&D & utilities', re: /power|t&d|transformer|transmission|\bgrid|thermal|utilit/ },
+  { id: 'renew', name: 'Renewables & energy transition', re: /renewable|solar|energy transition|\bwind\b|battery/ },
+  { id: 'oil', name: 'Oil, gas & energy', re: /\boil\b|\bgas\b|refin|petro|\blng\b|\bcgd\b|\benergy\b/, unless: ['renew', 'power'] },
+  { id: 'pharma', name: 'Healthcare & pharma', re: /pharma|health|hospital|glp|generic|diagnostic/ },
+  { id: 'chem', name: 'Chemicals & CDMO', re: /chemical|cdmo/ },
+  { id: 'elec', name: 'Electronics, EMS & semis', re: /electronic|\bems\b|semiconductor/ },
+  { id: 'dc', name: 'AI & data centres', re: /\bai\b|data cent|hyperscal/ },
+  { id: 'defence', name: 'Defence & aerospace', re: /defen[cs]e|aerospace/ },
+  { id: 'metals', name: 'Metals & materials', re: /metal|steel|mining|alumin|cement|building material/ },
+  { id: 'realty', name: 'Real estate & REITs', re: /real estate|realty|reit|\bhousing\b/, not: /housing finance/ },
+  { id: 'telecom', name: 'Telecom', re: /telecom|tower/ }
+];
+const SEC_OTHER = { id: 'other', name: 'Other themes' };
+const SVIEW = {
+  positive: { c: 'var(--up)', cs: 'var(--up-soft)', label: 'Bullish', g: '▲' },
+  negative: { c: 'var(--down)', cs: 'var(--down-soft)', label: 'Bearish', g: '▼' },
+  neutral: { c: 'var(--flat)', cs: 'var(--flat-soft)', label: 'Neutral', g: '●' },
+  mixed: { c: 'var(--accent)', cs: 'var(--accent-soft)', label: 'Mixed', g: '◆' }
+};
+const SVIEW_ORDER = ['positive', 'neutral', 'mixed', 'negative'];
+const SEC_WINDOWS = [[30, '30 days'], [90, '90 days'], [0, 'All time']];
+const net = r => r.t.positive - r.t.negative;
+const SEC_SORTS = {
+  covered: { label: 'Most covered', fn: (a, b) => b.n - a.n || net(b) - net(a) },
+  bull: { label: 'Most bullish', fn: (a, b) => net(b) - net(a) || b.n - a.n },
+  bear: { label: 'Most bearish', fn: (a, b) => net(a) - net(b) || b.n - a.n },
+  split: { label: 'Most disputed', fn: (a, b) => Math.min(b.t.positive, b.t.negative) - Math.min(a.t.positive, a.t.negative) || b.n - a.n }
+};
+const secName = id => (SECTOR_MAP.find(s => s.id === id) || SEC_OTHER).name;
+function mapSector(label) {
+  const l = str(label).toLowerCase();
+  const hit = new Set(SECTOR_MAP.filter(s => s.re.test(l) && !(s.not && s.not.test(l))).map(s => s.id));
+  SECTOR_MAP.forEach(s => { if (s.unless && hit.has(s.id) && s.unless.some(u => hit.has(u))) hit.delete(s.id); });
+  return SECTOR_MAP.filter(s => hit.has(s.id)).map(s => s.id);
+}
+function secShort(name, all) {
+  const last = n => { const p = str(n).split(/\s+/).filter(Boolean); return p.length ? p[p.length - 1] : str(n); };
+  const l = last(name);
+  if (!all || arr(all).filter(m => last(m.name) === l).length < 2) return l;
+  const p = str(name).split(/\s+/).filter(Boolean);
+  return p.length > 1 ? p[0][0] + '. ' + l : l;
+}
+function sectorData() {
+  const win = state.sec.win;
+  const cut = win ? new Date(Date.now() - win * 86400000).toISOString().slice(0, 10) : '';
+  const cells = new Map(), mgrs = new Map();
+  for (const v of state.videos) {
+    const d = sortKey(v), mk = mkey(v.manager);
+    if (!mk || (cut && d && d < cut)) continue;
+    for (const x of arr(toV2(v.summary).sectors)) {
+      if (!x || typeof x !== 'object' || !txt(x.sector)) continue;
+      if (!mgrs.has(mk)) mgrs.set(mk, { mk, name: str(v.manager), amc: str(v.amc) });
+      const item = { vid: v.id, title: str(v.title), date: d, label: txt(x.sector), view: normSectorView(x.view), why: txt(x.why) };
+      const ids = mapSector(item.label);
+      for (const sid of (ids.length ? ids : ['other'])) {
+        const k = sid + '|' + mk;
+        if (!cells.has(k)) cells.set(k, { sid, mk, items: [] });
+        cells.get(k).items.push(item);
+      }
+    }
+  }
+  for (const c of cells.values()) {
+    c.items.sort((a, b) => str(b.date).localeCompare(str(a.date)));
+    c.date = c.items[0].date;
+    const views = new Set(c.items.filter(i => i.date === c.date).map(i => i.view));
+    c.view = views.size > 1 ? 'mixed' : [...views][0];
+    c.prev = c.items.find(i => i.date !== c.date) || null;
+    c.changed = !!c.prev && c.view !== 'mixed' && c.prev.view !== c.view;
+  }
+  const list = [...mgrs.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const rows = [...SECTOR_MAP, SEC_OTHER].map((s, order) => {
+    const t = { positive: 0, negative: 0, neutral: 0, mixed: 0 };
+    let n = 0;
+    list.forEach(m => { const c = cells.get(s.id + '|' + m.mk); if (c) { t[c.view]++; n++; } });
+    return { id: s.id, name: s.name, order, t, n };
+  }).filter(r => r.n);
+  return { cells, mgrs: list, rows };
+}
+function secSelect(sel) {
+  const cur = state.sec.sel || {};
+  state.sec.sel = sel && cur.mk === sel.mk && cur.sid === sel.sid ? null : sel;
+  renderSectors();
+  const d = $('secDetail');
+  if (d && state.sec.sel) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+const sChip = k => h('span', { class: 'vchip', vars: { '--c': SVIEW[k].c, '--cs': SVIEW[k].cs } }, SVIEW[k].g + ' ' + SVIEW[k].label);
+const sClose = () => h('button', { class: 'btn ghost sclose', type: 'button', onclick: () => secSelect(null) }, 'Close');
+function tallyText(t) {
+  return [t.positive && `${t.positive} bullish`, t.negative && `${t.negative} bearish`, t.neutral && `${t.neutral} neutral`, t.mixed && `${t.mixed} mixed`].filter(Boolean).join(' · ');
+}
+function secHighlights(rows) {
+  const real = rows.filter(r => r.id !== 'other');
+  const pick = (score, ok) => real.filter(ok).sort((a, b) => score(b) - score(a) || b.n - a.n)[0];
+  const bull = pick(net, r => r.t.positive >= 2 && r.t.positive > r.t.negative);
+  const bear = pick(r => -net(r), r => r.t.negative >= 1 && r.t.negative > r.t.positive);
+  const split = pick(r => Math.min(r.t.positive, r.t.negative) * 100 + r.n, r => r.t.positive >= 1 && r.t.negative >= 1);
+  const item = (k, lab, r) => r ? h('button', { class: 'shl', type: 'button', vars: { '--c': SVIEW[k].c }, onclick: () => secSelect({ sid: r.id }) },
+    h('span', { class: 'shl-k' }, lab), h('strong', null, r.name), h('span', { class: 'shl-n' }, tallyText(r.t))) : null;
+  const items = [item('positive', 'Most bullish', bull), item('negative', 'Most bearish', bear), item('mixed', 'Most disputed', split)].filter(Boolean);
+  return items.length ? h('div', { class: 'shls' }, items) : null;
+}
+function secItem(i, extra) {
+  return h('li', { class: 'sitem' },
+    h('div', { class: 'sitem-top' }, sChip(i.view), extra || null,
+      h('span', { class: 'smeta' }, [i.date ? fmtDate(i.date) : '', '“' + i.label + '”'].filter(Boolean).join(' · '))),
+    i.why ? h('p', null, i.why) : null,
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => openVideo(i.vid) }, 'Open summary: ' + (i.title || 'interview')));
+}
+function secDetail(data) {
+  const sel = state.sec.sel;
+  if (!sel) return h('p', { class: 'secnote', id: 'secDetail' }, 'Select a cell for that manager’s own words, a sector name for everyone’s view on it, or a manager’s name for their full sector map.');
+  const m = data.mgrs.find(x => x.mk === sel.mk);
+  if (sel.mk && sel.sid) {
+    const c = data.cells.get(sel.sid + '|' + sel.mk);
+    if (!c || !m) return null;
+    return h('div', { class: 'panel sdet', id: 'secDetail' },
+      h('div', { class: 'sdet-top' }, h('h3', null, `${m.name} on ${secName(c.sid)}`), sChip(c.view), sClose()),
+      c.changed ? h('p', { class: 'small' }, `View changed: ${SVIEW[c.prev.view].label.toLowerCase()} on ${fmtDate(c.prev.date) || 'an earlier date'}, ${SVIEW[c.view].label.toLowerCase()} on ${fmtDate(c.date) || 'the latest date'}.`) : null,
+      c.view === 'mixed' ? h('p', { class: 'small' }, 'Mixed: in the same interview he was positive on one part of this sector and neutral or negative on another.') : null,
+      h('ul', { class: 'slist' }, c.items.map(i => secItem(i))));
+  }
+  if (sel.sid) {
+    const groups = { positive: [], neutral: [], mixed: [], negative: [] };
+    data.mgrs.forEach(x => { const c = data.cells.get(sel.sid + '|' + x.mk); if (c) groups[c.view].push({ m: x, c }); });
+    return h('div', { class: 'panel sdet', id: 'secDetail' },
+      h('div', { class: 'sdet-top' }, h('h3', null, secName(sel.sid)), sClose()),
+      h('div', { class: 'sgroups' }, SVIEW_ORDER.filter(k => groups[k].length).map(k => h('section', null,
+        h('h4', { vars: { '--c': SVIEW[k].c } }, `${SVIEW[k].g} ${SVIEW[k].label} (${groups[k].length})`),
+        h('ul', { class: 'slist' }, groups[k].map(({ m: x, c }) => h('li', { class: 'sitem' },
+          h('div', { class: 'sitem-top' },
+            h('button', { class: 'linkbtn', type: 'button', onclick: () => secSelect({ mk: x.mk, sid: sel.sid }) }, x.name),
+            h('span', { class: 'smeta' }, [x.amc, fmtDate(c.date), c.changed ? 'changed view' : ''].filter(Boolean).join(' · '))),
+          c.items.filter(i => i.date === c.date).map(i => h('p', null, h('span', { class: 'slabel' }, '“' + i.label + '” '), i.why)))))))));
+  }
+  if (!m) return null;
+  const groups = { positive: [], neutral: [], mixed: [], negative: [] };
+  [...SECTOR_MAP, SEC_OTHER].forEach(s => { const c = data.cells.get(s.id + '|' + m.mk); if (c) groups[c.view].push(c); });
+  return h('div', { class: 'panel sdet', id: 'secDetail' },
+    h('div', { class: 'sdet-top' }, h('h3', null, m.name), m.amc ? h('span', { class: 'smeta' }, m.amc) : null, sClose()),
+    h('div', { class: 'sgroups' }, SVIEW_ORDER.filter(k => k !== 'mixed' || groups.mixed.length).map(k => h('section', null,
+      h('h4', { vars: { '--c': SVIEW[k].c } }, `${SVIEW[k].g} ${SVIEW[k].label}`),
+      groups[k].length ? h('ul', { class: 'mlist' }, groups[k].map(c => h('li', null,
+        h('button', { class: 'linkbtn', type: 'button', onclick: () => secSelect({ mk: m.mk, sid: c.sid }) }, secName(c.sid)),
+        h('span', { class: 'smeta' }, ' ' + [fmtDate(c.date), c.changed ? 'changed' : ''].filter(Boolean).join(' · '))))) : h('p', { class: 'none' }, 'None')))));
+}
+function renderSectors() {
+  const main = $('secMain');
+  if (!main) return;
+  const ctl = h('div', { class: 'secctl' },
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Period' }, SEC_WINDOWS.map(([d, l]) =>
+      h('button', { type: 'button', 'aria-pressed': String(state.sec.win === d), onclick: () => { state.sec.win = d; renderSectors(); } }, l))),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'Sort sectors' }, Object.entries(SEC_SORTS).map(([k, s]) =>
+      h('button', { type: 'button', 'aria-pressed': String(state.sec.sort === k), onclick: () => { state.sec.sort = k; renderSectors(); } }, s.label))));
+  const head = h('div', { class: 'wtop' },
+    h('div', null, h('h2', null, 'Sector views'),
+      h('p', { class: 'sub' }, 'Where each fund manager stands on each sector, taken from his latest interview that mentions it.')),
+    ctl);
+  if (!state.loaded) { main.replaceChildren(head, h('p', { class: 'count' }, 'Loading the library…')); return; }
+  const data = sectorData();
+  if (!data.rows.length) {
+    main.replaceChildren(head, h('div', { class: 'empty' }, h('h2', null, 'No sector views in this period'),
+      h('p', null, state.videos.length ? 'Try a longer period.' : 'Add interviews to the library and their sector views will appear here.')));
+    return;
+  }
+  if (state.sec.sel && !data.mgrs.some(m => m.mk === state.sec.sel.mk) && !data.rows.some(r => r.id === state.sec.sel.sid)) state.sec.sel = null;
+  const sel = state.sec.sel || {};
+  const sorter = (SEC_SORTS[state.sec.sort] || SEC_SORTS.covered).fn;
+  const rows = [...data.rows].sort((a, b) => (a.id === 'other') - (b.id === 'other') || sorter(a, b) || a.order - b.order);
+  const legend = h('p', { class: 'seclegend' },
+    SVIEW_ORDER.map(k => h('span', { vars: { '--c': SVIEW[k].c } }, h('b', { 'aria-hidden': 'true' }, SVIEW[k].g), SVIEW[k].label + (k === 'mixed' ? ' (both ways in one interview)' : ''))),
+    h('span', null, h('b', { 'aria-hidden': 'true', vars: { '--c': 'var(--ink)' } }, '↻'), 'Changed since an earlier interview'));
+  const table = h('table', { class: 'sect' },
+    h('thead', null, h('tr', null,
+      h('th', { class: 'rowh', scope: 'col' }, `Sector · ${data.mgrs.length} managers`),
+      data.mgrs.map(m => h('th', { scope: 'col' }, h('button', { class: 'mhead', type: 'button', title: m.name + (m.amc ? ' · ' + m.amc : ''), 'aria-label': m.name, 'aria-pressed': String(sel.mk === m.mk && !sel.sid), onclick: () => secSelect({ mk: m.mk }) }, secShort(m.name, data.mgrs)))),
+      h('th', { class: 'tcol', scope: 'col' }, 'Tally'))),
+    h('tbody', null, rows.map(r => h('tr', { class: sel.sid === r.id ? 'on' : null },
+      h('th', { class: 'rowh', scope: 'row' }, h('button', { class: 'shead', type: 'button', 'aria-pressed': String(sel.sid === r.id && !sel.mk), onclick: () => secSelect({ sid: r.id }) }, r.name)),
+      data.mgrs.map(m => {
+        const c = data.cells.get(r.id + '|' + m.mk);
+        if (!c) return h('td', null, h('span', { class: 'sempty', 'aria-hidden': 'true' }, '·'));
+        const V = SVIEW[c.view];
+        const when = c.date ? fmtDate(c.date) : '';
+        return h('td', null, h('button', {
+          class: 'scell', type: 'button', vars: { '--c': V.c, '--cs': V.cs },
+          'aria-pressed': String(sel.mk === m.mk && sel.sid === r.id),
+          'aria-label': `${m.name} on ${r.name}: ${V.label}${when ? ', ' + when : ''}${c.changed ? ', changed from an earlier interview' : ''}`,
+          title: `${m.name} · ${V.label}${when ? ' · ' + when : ''}${c.changed ? ' · changed' : ''}`,
+          onclick: () => secSelect({ mk: m.mk, sid: r.id })
+        }, V.g, c.changed ? h('span', { class: 'chg', 'aria-hidden': 'true' }, '↻') : null));
+      }),
+      h('td', { class: 'tcol' }, h('div', { class: 'stally' },
+        h('div', { class: 'sbar', 'aria-hidden': 'true' }, SVIEW_ORDER.filter(k => r.t[k]).map(k => h('span', { vars: { '--c': SVIEW[k].c, flex: String(r.t[k]) } }))),
+        h('span', { class: 'snum' }, tallyText(r.t))))))));
+  main.replaceChildren(head, secHighlights(rows) || '', legend, h('div', { class: 'secwrap' }, table),
+    h('p', { class: 'secnote' }, 'Managers name sectors in their own words, so each label is grouped into these rows by keyword. One label can count in two rows (“Manufacturing — transformers, cables” counts under Manufacturing and Power); labels that fit no row are under Other themes. Open a cell to check the original wording.'),
+    secDetail(data) || '');
+}
+
+/* ---------- transcripts: attach, translate, rebuild ---------- */
+const TR_CHUNK = 4500;
+const MAX_UPLOAD_BYTES = 3000000;
+const localTranslations = new Map();
+function detectLang(t) {
+  const s = str(t).slice(0, 20000);
+  const dev = (s.match(/[ऀ-ॿ]/g) || []).length;
+  const lat = (s.match(/[A-Za-z]/g) || []).length;
+  return dev && dev / (dev + lat) >= 0.2 ? 'hi' : 'en';
+}
+/* Subtitle files (.srt/.vtt) carry cue numbers, time ranges and repeated lines; pasted transcripts don't. */
+function cleanUpload(raw) {
+  let s = str(raw).replace(/\r/g, '');
+  if (/-->/.test(s)) {
+    const out = [];
+    s.split('\n').forEach(l => {
+      const t = l.replace(/<[^>]+>/g, '').trim();
+      if (!t || /^WEBVTT/i.test(t) || /^(NOTE|Kind:|Language:|STYLE)/.test(t) || /^\d+$/.test(t) || /-->/.test(t)) return;
+      if (out[out.length - 1] !== t) out.push(t);
+    });
+    s = out.join('\n');
+  }
+  return cleanTranscript(s);
+}
+function chunkText(t, max) {
+  const out = [];
+  let rest = str(t);
+  while (rest.length > max) {
+    const win = rest.slice(0, max);
+    let cut = -1;
+    const ends = [...win.matchAll(/[।.?!]\s/g)];
+    if (ends.length && ends[ends.length - 1].index > max * 0.5) cut = ends[ends.length - 1].index + 1;
+    if (cut < 0) { cut = win.lastIndexOf(' '); if (cut < max * 0.5) cut = max; }
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+const wordCount = t => { const s = str(t); return s ? s.split(/\s+/).length : 0; };
+function pointCount(sum) {
+  const s = toV2(sum);
+  return pts(s.macro).length + pts(s.earnings).length + pts(s.valuation).length +
+    arr(s.sectors).length + arr(s.companies).length + arr(s.ending && (s.ending.risks || s.ending.points)).length;
+}
+function trPrompt(part, i, n, v) {
+  return `Translate part ${i} of ${n} of an auto-generated YouTube transcript into clear, natural English. The video is an interview with an Indian fund manager${v && v.manager ? ` (${str(v.manager)}${v.amc ? ', ' + str(v.amc) : ''})` : ''} and a host. The transcript is in Hindi or Hinglish and has no speaker labels.
+
+Rules:
+- Translate everything that is said, in order. Do not summarise, shorten, explain, or add anything.
+- Keep every number, percentage, index level, rupee or dollar amount, date and time period exactly as said. Write numbers as digits, e.g. "15%", "₹3 lakh crore", "Nifty 27,000", "3 to 4 years".
+- Keep the English words and phrases the speakers used. Keep the names of companies, funds, indices and people; fix an obviously misheard name only when you are sure.
+- This part may start or end mid-sentence; translate it as it stands.
+- Reply with only the English text: no heading, preface or notes.
+
+Text:
+"""
+${part}
+"""`;
+}
+async function readTextFile(file, statusEl) {
+  if (!file) return null;
+  const set = (m, bad) => { if (statusEl) { statusEl.className = 'hint' + (bad ? ' bad' : ''); statusEl.textContent = m; } };
+  if (file.size > MAX_UPLOAD_BYTES) { set('That file is too large. Upload a transcript under 3 MB.', true); return null; }
+  if (!/\.(txt|srt|vtt|text)$/i.test(file.name) && !/^text\//.test(file.type || '')) { set('Upload a plain text file (.txt, .srt or .vtt). For a Word or PDF file, copy the text and paste it instead.', true); return null; }
+  try { return await file.text(); } catch (e) { set('That file couldn’t be read. Copy its text and paste it instead.', true); return null; }
+}
+function trInfo(v) {
+  if (v.transcriptInfo && typeof v.transcriptInfo === 'object') return v.transcriptInfo;
+  return state.tr.status[v.id] || null;
+}
+function trChip(v) {
+  const i = trInfo(v);
+  const mk = (label, k) => h('span', { class: 'trst', vars: k ? { '--c': `var(--${k})`, '--cs': `var(--${k}-soft)` } : null }, label);
+  if (!i) return mk(state.tr.checking ? 'Checking…' : 'Not checked');
+  if (i.err) return mk('Couldn’t check');
+  if (!i.has) return mk('No transcript', 'down');
+  if (i.lang === 'hi') return i.english ? mk('Hindi + English', 'up') : mk('Hindi, not translated', 'flat');
+  return mk('Transcript saved', 'up');
+}
+async function trCheckAll() {
+  if (state.tr.checking) return;
+  state.tr.checking = true;
+  renderTrList();
+  try {
+    for (const v of [...state.videos].sort(byNewest)) {
+      if (state.tab !== 'transcripts') break;
+      if (v.transcriptInfo || state.tr.status[v.id]) continue;
+      try {
+        let text = '', english = false, lang = '';
+        if (db) {
+          const snap = await db.collection('transcripts').doc(v.id).get();
+          if (snap.exists) { const d = snap.data() || {}; text = str(d.text); lang = str(d.lang); }
+          if (text) { const en = await db.collection('translations').doc(v.id).get().catch(() => null); english = !!(en && en.exists); }
+        } else { text = localTranscripts.get(v.id) || ''; english = localTranslations.has(v.id); }
+        state.tr.status[v.id] = text ? { has: true, lang: lang || detectLang(text), english, words: wordCount(text) } : { has: false };
+      } catch (e) { state.tr.status[v.id] = { err: true }; }
+      renderTrList();
+    }
+  } finally { state.tr.checking = false; renderTrList(); }
+}
+function trVisible() {
+  const q = state.tr.q.trim().toLowerCase();
+  return [...state.videos].sort(byNewest).filter(v => {
+    if (q && ![v.title, v.manager, v.amc].map(str).join(' ').toLowerCase().includes(q)) return false;
+    const i = trInfo(v);
+    if (state.tr.filter === 'none') return !!i && !i.err && !i.has;
+    if (state.tr.filter === 'hindi') return !!i && i.has && i.lang === 'hi';
+    return true;
+  });
+}
+function renderTrList() {
+  const list = $('trList');
+  if (!list) return;
+  if (!state.loaded) { list.replaceChildren(h('p', { class: 'count' }, 'Loading the library…')); return; }
+  const vids = trVisible();
+  list.replaceChildren(...(vids.length ? vids.map(v => h('button', {
+    class: 'tritem', type: 'button', 'aria-pressed': String(state.tr.sel === v.id), onclick: () => trSelect(v.id)
+  }, h('span', { class: 't' }, str(v.title) || 'Untitled video'),
+    h('span', { class: 'm' }, [str(v.manager), dateLabel(v)].filter(Boolean).join(' · ')),
+    trChip(v))) : [h('p', { class: 'none' }, state.videos.length ? 'No videos match.' : 'Add a video first.')]));
+  renderTrBulk();
+}
+function renderTr() {
+  const main = $('trMain');
+  if (!main) return;
+  const filters = [['all', 'All'], ['none', 'No transcript'], ['hindi', 'Hindi']];
+  main.replaceChildren(
+    h('div', { class: 'wtop' }, h('div', null, h('h2', null, 'Transcripts'),
+      h('p', { class: 'sub' }, 'Attach a transcript to any video in the library, translate Hindi into English, and rebuild the summary from it.'))),
+    h('div', { class: 'trwrap' },
+      h('aside', { class: 'trside' },
+        h('input', { type: 'search', id: 'tr-q', placeholder: 'Find a video or manager…', 'aria-label': 'Find a video', value: state.tr.q, autocomplete: 'off',
+          oninput: e => { state.tr.q = e.target.value; renderTrList(); } }),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Show' }, filters.map(([k, l]) => h('button', {
+          type: 'button', 'aria-pressed': String(state.tr.filter === k), onclick: () => { state.tr.filter = k; renderTr(); }
+        }, l))),
+        h('div', { class: 'trlist', id: 'trList' }),
+        window.claudeLocal ? h('div', { class: 'trbulk', id: 'trBulk' }) : null),
+      h('div', { id: 'trEd' })));
+  renderTrList();
+  renderTrEditor();
+}
+function trMsg(id, msg, bad) {
+  const el = $(id);
+  if (!el) return;
+  el.className = (id === 'tr-orig-hint' ? 'hint' : 'status') + (bad ? ' bad' : '');
+  if (typeof msg === 'string') el.textContent = msg; else el.replaceChildren(msg);
+}
+function trOrigHint() {
+  const t = cleanUpload(($('tr-orig') || {}).value);
+  if (!t) { trMsg('tr-orig-hint', 'Paste the transcript or upload a .txt, .srt or .vtt file. Timestamps are removed automatically.'); return; }
+  const hi = detectLang(t) === 'hi';
+  trMsg('tr-orig-hint', `About ${wordCount(t).toLocaleString('en-IN')} words. ` + (hi
+    ? 'Hindi detected: translate it to English below, then rebuild the summary from the English.'
+    : 'Reads as English, so it can be summarized as it is.'));
+  const go = $('tr-translate');
+  if (go) go.className = hi ? 'btn' : 'btn ghost';
+}
+function trBusy(kind) {
+  const d = state.tr.draft;
+  if (d) d.busy = kind || null;
+  const tr = kind === 'translate', sv = kind === 'save';
+  ['tr-translate', 'tr-go', 'tr-save', 'tr-up', 'tr-fetch'].forEach(id => { const el = $(id); if (el) el.disabled = !!kind; });
+  const ts = $('tr-tstop'); if (ts) ts.hidden = !tr;
+  const ss = $('tr-stop'); if (ss) ss.hidden = !sv;
+}
+function trProgress() {
+  const d = state.tr.draft;
+  if (!d || !d.out) return;
+  const done = d.out.filter(x => x != null).length, n = d.out.length;
+  const bar = $('tr-bar'); if (bar) bar.style.width = Math.round(done / n * 100) + '%';
+  if (d.busy === 'translate') trMsg('tr-tstatus', `Translating… ${done} of ${n} parts done`);
+}
+function trSumKids(v) {
+  const n = pointCount(v.summary);
+  return [`Current summary: ${n} point${n === 1 ? '' : 's'}${v.resummarizedAt ? ', last rebuilt ' + fmtDate(str(v.resummarizedAt).slice(0, 10)) : ''}. `,
+    h('button', { class: 'linkbtn', type: 'button', onclick: () => openVideo(v.id) }, 'Open summary')];
+}
+function trRefreshMeta() {
+  const v = state.videos.find(x => x.id === state.tr.sel), el = $('tr-sumq');
+  if (v && el) el.replaceChildren(...trSumKids(v));
+}
+function renderTrEditor() {
+  const box = $('trEd');
+  if (!box) return;
+  if (state.tr.bulk) { renderBulkLog(); return; }
+  const v = state.videos.find(x => x.id === state.tr.sel);
+  if (!v) {
+    box.dataset.vid = '';
+    box.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'Pick a video'),
+      h('p', null, 'Choose a video on the left. Videos marked “No transcript” were summarized without one, so they gain the most from adding it.')));
+    return;
+  }
+  const d = state.tr.draft && state.tr.draft.id === v.id ? state.tr.draft : (state.tr.draft = { id: v.id, loading: true });
+  if (box.dataset.vid === v.id) trKeep();
+  box.dataset.vid = v.id;
+  box.replaceChildren(h('div', { class: 'panel tred' },
+    h('div', null,
+      h('h3', null, str(v.title) || 'Untitled video'),
+      h('p', { class: 'trmeta' }, [str(v.manager), str(v.amc), dateLabel(v)].filter(Boolean).join(' · ')),
+      h('p', { class: 'trmeta', id: 'tr-sumq' }, trSumKids(v)),
+      h('p', { class: 'trmeta', id: 'tr-saved' }, d.loading ? 'Loading the saved transcript…' : d.savedNote || '')),
+    h('div', { class: 'field' },
+      h('div', { class: 'trlab' }, h('label', { for: 'tr-orig' }, 'Transcript as spoken'),
+        h('span', { class: 'trrow' },
+          window.claudeLocal ? h('button', { class: 'linkbtn', type: 'button', id: 'tr-fetch', onclick: () => trFetch(false) }, 'Fetch from YouTube') : null,
+          h('button', { class: 'linkbtn', type: 'button', id: 'tr-up', onclick: () => $('tr-file').click() }, 'Upload a file')),
+        h('input', { type: 'file', id: 'tr-file', accept: '.txt,.srt,.vtt,text/plain', hidden: true, onchange: async e => {
+          const t = await readTextFile(e.target.files && e.target.files[0], $('tr-orig-hint'));
+          e.target.value = '';
+          if (t == null) return;
+          $('tr-orig').value = cleanUpload(t);
+          trOrigHint();
+        } })),
+      h('textarea', { id: 'tr-orig', placeholder: 'On YouTube: open the video, select “Show transcript” under the description, select all the text in the panel, copy it and paste it here.', oninput: trOrigHint }),
+      h('div', { class: 'hint', id: 'tr-orig-hint' })),
+    h('div', { class: 'trrow' },
+      h('button', { class: 'btn ghost', type: 'button', id: 'tr-translate', onclick: trTranslate }, 'Translate to English'),
+      h('button', { class: 'btn ghost', type: 'button', id: 'tr-tstop', hidden: true, onclick: () => d.ctl && d.ctl.abort() }, 'Stop'),
+      h('div', { class: 'trbar', 'aria-hidden': 'true' }, h('span', { id: 'tr-bar' })),
+      h('span', { class: 'status', id: 'tr-tstatus', role: 'status' })),
+    h('div', { class: 'field' },
+      h('label', { for: 'tr-en' }, 'English'),
+      h('textarea', { id: 'tr-en', placeholder: 'The English translation appears here. You can also paste an English transcript or correct the translation by hand.' }),
+      h('div', { class: 'hint' }, 'When this box has text, the summary is built from it. Check names and numbers before you rebuild.')),
+    h('div', { class: 'trrow' },
+      h('button', { class: 'btn', type: 'button', id: 'tr-go', onclick: () => trSave(true) }, 'Save and rebuild summary'),
+      h('button', { class: 'btn ghost', type: 'button', id: 'tr-save', onclick: () => trSave(false) }, 'Save transcript only'),
+      h('button', { class: 'btn ghost', type: 'button', id: 'tr-stop', hidden: true, onclick: () => d.ctl && d.ctl.abort() }, 'Stop'),
+      h('span', { class: 'status', id: 'tr-status', role: 'status' }))));
+  if (d.orig != null) $('tr-orig').value = d.orig;
+  if (d.en != null) $('tr-en').value = d.en;
+  trOrigHint();
+  trBusy(d.busy);
+  trProgress();
+  if (d.loading && !d.fetching) trLoad(v);
+}
+async function trLoad(v) {
+  const d = state.tr.draft;
+  d.fetching = true;
+  let orig = '', en = '', lang = '';
+  try {
+    if (db) {
+      const s1 = await db.collection('transcripts').doc(v.id).get();
+      if (s1.exists) { const x = s1.data() || {}; orig = str(x.text); lang = str(x.lang); }
+      const s2 = await db.collection('translations').doc(v.id).get().catch(() => null);
+      if (s2 && s2.exists) en = str((s2.data() || {}).text);
+    } else { orig = localTranscripts.get(v.id) || ''; en = localTranslations.get(v.id) || ''; }
+  } catch (e) {
+    if (state.tr.draft !== d) return;
+    d.loading = false; d.fetching = false; d.savedNote = 'The saved transcript couldn’t be loaded. You can still paste one.';
+    const sv = $('tr-saved'); if (sv) sv.textContent = d.savedNote;
+    return;
+  }
+  if (state.tr.draft !== d) return;
+  lang = lang || (orig ? detectLang(orig) : '');
+  state.tr.status[v.id] = orig ? { has: true, lang, english: !!en, words: wordCount(orig) } : { has: false };
+  d.loading = false; d.fetching = false;
+  trKeep();
+  if (!str(d.orig)) d.orig = orig;
+  if (!str(d.en)) d.en = en;
+  d.savedNote = orig
+    ? `Saved transcript: ${lang === 'hi' ? 'Hindi' : 'English'}, about ${wordCount(orig).toLocaleString('en-IN')} words.` + (en ? ' English translation saved.' : lang === 'hi' ? ' Not translated yet.' : '')
+    // A summary from the Guardian Library's own run was built from the whole
+    // YouTube transcript; only its words are not kept (the published database
+    // is public), so it is fetched again here rather than missing.
+    : (v.itemId && v.transcriptInfo && v.transcriptInfo.has)
+      ? 'This summary was built from the whole YouTube transcript. The words aren’t stored in the library, so they’re fetched again from YouTube when you open a video here.'
+      : 'No transcript saved. This summary was written without one, so pasting it here should give a fuller summary.';
+  if ($('tr-orig')) $('tr-orig').value = d.orig;
+  if ($('tr-en')) $('tr-en').value = d.en;
+  const sv = $('tr-saved'); if (sv) sv.textContent = d.savedNote;
+  trOrigHint();
+  renderTrList();
+  if (!orig && !str(d.orig) && window.claudeLocal) trFetch(true);
+}
+function trSelect(id) {
+  if (state.tr.bulk && state.tr.bulk.running) return;
+  state.tr.bulk = null;
+  const d = state.tr.draft;
+  if (d && d.busy) { trMsg(d.busy === 'translate' ? 'tr-tstatus' : 'tr-status', 'Stop or wait for this to finish before switching videos.', true); return; }
+  if (d && d.id === id) return;
+  state.tr.sel = id;
+  state.tr.draft = null;
+  renderTrList();
+  renderTrEditor();
+  const ed = $('trEd');
+  if (ed && window.matchMedia && window.matchMedia('(max-width:860px)').matches) ed.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function openTranscript(id) {
+  showTab('transcripts');
+  if (state.tr.sel !== id) trSelect(id);
+}
+function trKeep() {
+  const d = state.tr.draft;
+  if (!d) return;
+  if ($('tr-orig')) d.orig = $('tr-orig').value;
+  if ($('tr-en')) d.en = $('tr-en').value;
+}
+async function trTranslate() {
+  const d = state.tr.draft, v = state.videos.find(x => x.id === state.tr.sel);
+  if (!d || !v || d.busy) return;
+  trKeep();
+  const src = cleanUpload(d.orig);
+  if (wordCount(src) < 20) { trMsg('tr-tstatus', 'Paste or upload the transcript first.', true); return; }
+  if (state.sampleStatus === 'pending') { trMsg('tr-tstatus', 'Claude is still connecting. Try again in a moment.', true); return; }
+  if (!sample || state.sampleStatus === 'off') { trMsg('tr-tstatus', 'Translation needs Claude, which this view can’t reach.', true); return; }
+  if (state.tr.quick == null) {
+    const l = typeof sample.limits === 'function' ? await sample.limits().catch(() => null) : null;
+    state.tr.quick = !!(l && arr(l.modelTiers).includes('quick'));
+  }
+  if (d.tsrc !== src || !d.out) { d.tsrc = src; d.parts = chunkText(src, TR_CHUNK); d.out = d.parts.map(() => null); d.cutParts = []; }
+  const ctl = new AbortController();
+  d.ctl = ctl;
+  trBusy('translate');
+  trProgress();
+  const todo = d.out.map((x, i) => x == null ? i : -1).filter(i => i >= 0);
+  let failed = null;
+  const opts = Object.assign({ signal: ctl.signal }, state.tr.quick ? { modelTier: 'quick' } : {});
+  const worker = async () => {
+    while (!failed && todo.length) {
+      const i = todo.shift();
+      try {
+        const r = await sample(trPrompt(d.parts[i], i + 1, d.parts.length, v), opts);
+        d.out[i] = str(r && r.text);
+        if (r && r.truncated) d.cutParts.push(i + 1);
+        trProgress();
+      } catch (e) { if (!failed) failed = e; }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  d.ctl = null;
+  trBusy(null);
+  if (state.tr.draft !== d) return;
+  const done = d.out.filter(x => x != null).length;
+  if (done === d.out.length) {
+    d.en = d.out.join('\n\n');
+    if ($('tr-en')) $('tr-en').value = d.en;
+    trMsg('tr-tstatus', `Translated in ${d.out.length} part${d.out.length === 1 ? '' : 's'}.` +
+      (d.cutParts.length ? ` Part ${d.cutParts.join(', ')} may be cut short; check the English before rebuilding.` : ' Check names and numbers, then rebuild the summary.'), d.cutParts.length > 0);
+  } else if (failed && failed.code === 'cancelled') {
+    trMsg('tr-tstatus', `Stopped after ${done} of ${d.out.length} parts. Select Translate to continue from there.`);
+  } else {
+    trMsg('tr-tstatus', `${errCopy(failed)} ${done} of ${d.out.length} parts are done; select Translate to continue from there.`, true);
+    noteSampleOff(failed);
+  }
+}
+async function trSave(rebuild) {
+  const d = state.tr.draft, v = state.videos.find(x => x.id === state.tr.sel);
+  if (!d || !v || d.busy) return;
+  trKeep();
+  const orig = cleanUpload(d.orig), en = cleanTranscript(d.en);
+  const basis = en || orig;
+  if (!basis) { trMsg('tr-status', 'Paste or upload the transcript first.', true); return; }
+  if (rebuild && wordCount(basis) < 80) { trMsg('tr-status', 'This is too short to summarize. Paste the full transcript.', true); return; }
+  if (rebuild && state.sampleStatus === 'pending') { trMsg('tr-status', 'Claude is still connecting. Try again in a moment.', true); return; }
+  if (rebuild && (!sample || state.sampleStatus === 'off')) { trMsg('tr-status', 'Rebuilding the summary needs Claude, which this view can’t reach. You can still save the transcript.', true); return; }
+  if (en && orig && detectLang(orig) === 'hi' && d.tsrc && d.tsrc !== orig) {
+    if (!d.warnedStale) { d.warnedStale = true; trMsg('tr-status', 'The transcript changed after it was translated. Translate again, or select the button once more to use the English as it is.', true); return; }
+  }
+  d.warnedStale = false;
+  const lang = detectLang(orig || en);
+  const now = new Date().toISOString();
+  const o = capBytes(orig || en, MAX_TRANSCRIPT_BYTES), e2 = capBytes(en, MAX_TRANSCRIPT_BYTES);
+  const info = { has: true, lang, english: !!en, words: wordCount(orig || en), savedAt: now };
+  const ctl = new AbortController();
+  d.ctl = ctl;
+  trBusy('save');
+  trMsg('tr-status', 'Saving the transcript…');
+  let tick = null;
+  try {
+    if (db) {
+      await db.collection('transcripts').doc(v.id).set({ text: o.text, lang, savedAt: now });
+      if (en) await db.collection('translations').doc(v.id).set({ text: e2.text, savedAt: now });
+      else await db.collection('translations').doc(v.id).delete().catch(() => {});
+    } else {
+      localTranscripts.set(v.id, o.text);
+      if (en) localTranslations.set(v.id, e2.text); else localTranslations.delete(v.id);
+    }
+    state.tr.status[v.id] = info;
+    const patch = { transcriptInfo: info };
+    const before = pointCount(v.summary);
+    if (rebuild) {
+      const b = capBytes(basis, MAX_TRANSCRIPT_BYTES);
+      const t0 = Date.now();
+      const label = `Rebuilding the summary from the ${en ? 'English' : 'transcript'}…`;
+      trMsg('tr-status', label);
+      tick = setInterval(() => trMsg('tr-status', `${label} ${Math.round((Date.now() - t0) / 1000)}s`), 1000);
+      const hints = { manager: v.manager === 'Unknown speaker' ? '' : str(v.manager), amc: str(v.amc), title: str(v.title) };
+      const s = normalizeSummary(await sample.json(buildPrompt(b.text, hints), { signal: ctl.signal, cache: false }));
+      clearInterval(tick); tick = null;
+      Object.assign(patch, { summary: s, stance: s.market_stance, resummarizedAt: now, transcriptCut: b.cut });
+    }
+    if (db) await db.collection('videos').doc(v.id).update(patch);
+    else Object.assign(v, patch);
+    const after = rebuild ? pointCount(patch.summary) : 0;
+    d.orig = orig; d.en = en;
+    d.savedNote = `Saved transcript: ${lang === 'hi' ? 'Hindi' : 'English'}, about ${info.words.toLocaleString('en-IN')} words.` + (en ? ' English translation saved.' : '');
+    const sv = $('tr-saved'); if (sv) sv.textContent = d.savedNote;
+    trMsg('tr-status', rebuild
+      ? h('span', null, `Summary rebuilt: ${before} → ${after} points${patch.transcriptCut ? ' (the transcript was very long, so only its first part was used)' : ''}. `,
+        h('button', { class: 'linkbtn', type: 'button', onclick: () => openVideo(v.id) }, 'Open summary'))
+      : 'Transcript saved. Use “Save and rebuild summary” when you want a new summary from it.');
+    renderTrList();
+  } catch (e) {
+    if (tick) clearInterval(tick);
+    trMsg('tr-status', e && e.code === 'cancelled' ? 'Stopped. The transcript is saved; the summary was not changed.' : errCopy(e), !(e && e.code === 'cancelled'));
+    noteSampleOff(e);
+  } finally {
+    d.ctl = null;
+    trBusy(null);
+  }
+}
+
+/* ---------- backup: download everything; on this computer, import it ---------- */
+async function exportLibrary() {
+  const st = $('bk-status'), btn = $('bk-export');
+  const say = (m, bad) => { st.className = 'status' + (bad ? ' bad' : ''); st.textContent = m; };
+  if (!state.loaded) { say('The library is still loading. Try again in a moment.', true); return; }
+  btn.disabled = true;
+  say('Collecting the library…');
+  try {
+    const strip = o => { const c = Object.assign({}, o); delete c.id; return c; };
+    const by = list => Object.fromEntries(arr(list).map(x => [x.id, strip(x)]));
+    const cols = { videos: by(state.videos), portfolios: by(state.pfs), checks: by(state.checks), transcripts: {}, translations: {}, config: {} };
+    if (db) {
+      let k = 0;
+      for (const v of state.videos) {
+        say(`Collecting transcripts… ${++k} of ${state.videos.length}`);
+        const a = await db.collection('transcripts').doc(v.id).get().catch(() => null);
+        if (a && a.exists) cols.transcripts[v.id] = a.data();
+        const b = await db.collection('translations').doc(v.id).get().catch(() => null);
+        if (b && b.exists) cols.translations[v.id] = b.data();
+      }
+      const w = await db.doc('config/watchlist').get().catch(() => null);
+      if (w && w.exists) cols.config.watchlist = w.data();
+    }
+    const filename = `fund-manager-library-${new Date().toISOString().slice(0, 10)}.json`;
+    const blob = new Blob([JSON.stringify({ format: 'fund-manager-library', version: 1, exportedAt: new Date().toISOString(), collections: cols })], { type: 'application/json' });
+    const dl = window.claudeLocal || !window.claude ? null : await Promise.resolve(window.claude.use('downloads')).catch(() => null);
+    say('Saving the file…');
+    if (dl) await dl.save({ filename, data: blob });
+    else {
+      const a = h('a', { href: URL.createObjectURL(blob), download: filename, hidden: true });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
+    const n = o => Object.keys(o).length;
+    say(`Saved ${filename}: ${n(cols.videos)} videos, ${n(cols.transcripts)} transcripts, ${n(cols.translations)} translations, ${n(cols.portfolios)} portfolios, ${n(cols.checks)} checks.`);
+  } catch (e) {
+    if (e && e.code === 'declined') say('Download cancelled.');
+    else say('The backup couldn’t be saved' + (e && e.message ? ': ' + e.message : '.'), true);
+  } finally { btn.disabled = false; }
+}
+async function importLibrary(file) {
+  const st = $('bk-status');
+  const say = (m, bad) => { st.className = 'status' + (bad ? ' bad' : ''); st.textContent = m; };
+  if (!file || !window.claudeLocal) return;
+  if (!/\.json$/i.test(file.name)) { say('Choose the .json backup downloaded from the online library.', true); return; }
+  let data = null;
+  try { data = JSON.parse(await file.text()); } catch (e) { data = null; }
+  if (!data || data.format !== 'fund-manager-library' || !data.collections || typeof data.collections !== 'object') { say('That file isn’t a fund manager library backup.', true); return; }
+  say('Importing…');
+  try {
+    let r;
+    try { r = await fetch('api/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ collections: data.collections }) }); }
+    catch (e) { throw { code: 'offline' }; }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign({ code: 'unavailable' }, j.error || {});
+    const c = j.counts || {};
+    say(`Imported ${c.videos || 0} videos, ${c.transcripts || 0} transcripts, ${c.translations || 0} translations, ${c.portfolios || 0} portfolios and ${c.checks || 0} checks. A copy of the old data is in data/backups. Reloading…`);
+    setTimeout(() => location.reload(), 2500);
+  } catch (e) { say(errCopy(e), true); }
+}
+
+/* ---------- on this computer: fetch transcripts from YouTube, fix many videos at once ---------- */
+async function trFetch(auto) {
+  const d = state.tr.draft, v = state.videos.find(x => x.id === state.tr.sel);
+  if (!d || !v || d.busy || !window.claudeLocal) return;
+  trBusy('fetch');
+  trMsg('tr-orig-hint', 'Fetching the transcript from YouTube…');
+  try {
+    const t = await window.claudeLocal.transcript(str(v.videoId) || v.id);
+    if (state.tr.draft !== d) return;
+    const text = cleanUpload(t && t.text);
+    if (wordCount(text) < 20) throw { code: 'no_captions' };
+    d.orig = text;
+    if ($('tr-orig')) $('tr-orig').value = text;
+    trOrigHint();
+    trMsg('tr-status', 'Fetched from YouTube. Nothing is saved until you choose one of the Save buttons.');
+  } catch (e) {
+    if (state.tr.draft !== d) return;
+    trMsg('tr-orig-hint', errCopy(e) + ' You can paste the transcript instead.', true);
+  } finally {
+    if (state.tr.draft === d) trBusy(null);
+  }
+}
+async function translateAll(text, v, ctl, onPart) {
+  if (state.tr.quick == null) {
+    const l = typeof sample.limits === 'function' ? await sample.limits().catch(() => null) : null;
+    state.tr.quick = !!(l && arr(l.modelTiers).includes('quick'));
+  }
+  const parts = chunkText(text, TR_CHUNK), out = parts.map(() => null), todo = parts.map((_, i) => i), cut = [];
+  const opts = Object.assign({ signal: ctl.signal }, state.tr.quick ? { modelTier: 'quick' } : {});
+  let failed = null, done = 0;
+  if (onPart) onPart(0, parts.length);
+  const worker = async () => {
+    while (!failed && todo.length) {
+      const i = todo.shift();
+      try {
+        const r = await sample(trPrompt(parts[i], i + 1, parts.length, v), opts);
+        out[i] = str(r && r.text);
+        if (r && r.truncated) cut.push(i + 1);
+        done++;
+        if (onPart) onPart(done, parts.length);
+      } catch (e) { if (!failed) failed = e; }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  if (failed) throw failed;
+  return { text: out.join('\n\n'), cut };
+}
+async function trProcess(v, ctl, say) {
+  if (!db) throw { code: 'unavailable', message: 'Saving isn’t available.' };
+  say('Fetching the transcript from YouTube…');
+  const t = await window.claudeLocal.transcript(str(v.videoId) || v.id);
+  if (ctl.signal.aborted) throw { code: 'cancelled' };
+  const orig = cleanUpload(t && t.text);
+  if (wordCount(orig) < 80) throw { code: 'no_captions' };
+  const lang = detectLang(orig);
+  let en = '', cut = [];
+  if (lang === 'hi') {
+    const r = await translateAll(orig, v, ctl, (k, n) => say(`Translating Hindi to English… ${k} of ${n} parts`));
+    en = cleanTranscript(r.text);
+    cut = r.cut;
+  }
+  const now = new Date().toISOString();
+  const o = capBytes(orig, MAX_TRANSCRIPT_BYTES), e2 = capBytes(en, MAX_TRANSCRIPT_BYTES), b = capBytes(en || orig, MAX_TRANSCRIPT_BYTES);
+  await db.collection('transcripts').doc(v.id).set({ text: o.text, lang, savedAt: now });
+  if (en) await db.collection('translations').doc(v.id).set({ text: e2.text, savedAt: now });
+  const info = { has: true, lang, english: !!en, words: wordCount(orig), savedAt: now };
+  state.tr.status[v.id] = info;
+  say('Rebuilding the summary…');
+  const before = pointCount(v.summary);
+  const hints = { manager: v.manager === 'Unknown speaker' ? '' : str(v.manager), amc: str(v.amc), title: str(v.title) };
+  const s = normalizeSummary(await sample.json(buildPrompt(b.text, hints), { signal: ctl.signal, cache: false }));
+  await db.collection('videos').doc(v.id).update({ summary: s, stance: s.market_stance, resummarizedAt: now, transcriptCut: b.cut, transcriptInfo: info });
+  return { before, after: pointCount(s), lang, cut };
+}
+function trMissing() {
+  return [...state.videos].sort(byNewest).filter(v => { const i = trInfo(v); return !!i && !i.err && !i.has; });
+}
+function renderTrBulk() {
+  const box = $('trBulk');
+  if (!box || !window.claudeLocal) return;
+  const b = state.tr.bulk;
+  if (b && b.running) { box.replaceChildren(h('p', null, `Working through ${b.items.length} video${b.items.length === 1 ? '' : 's'}…`)); return; }
+  const miss = trMissing();
+  const unchecked = state.videos.some(v => !trInfo(v));
+  if (!miss.length) { box.replaceChildren(h('p', null, unchecked || state.tr.checking ? 'Checking which videos have a transcript…' : 'Every video has a transcript.')); return; }
+  box.replaceChildren(
+    h('p', null, `${miss.length} video${miss.length === 1 ? ' has' : 's have'} no transcript. Fetch ${miss.length === 1 ? 'it' : 'each'} from YouTube, translate Hindi to English and rebuild the summary:`),
+    h('button', { class: 'btn', type: 'button', onclick: trBulkRun }, miss.length === 1 ? 'Fix it' : `Fix all ${miss.length}`),
+    h('p', { id: 'trBulkMsg' }, 'Each video is one Claude call on this PC’s Claude sign-in, counted against the subscription’s usage limit. You can stop at any time; finished videos stay done.'));
+}
+function renderBulkLog() {
+  const box = $('trEd'), b = state.tr.bulk;
+  if (!box || !b) return;
+  box.dataset.vid = '';
+  const done = b.items.filter(i => i.state === 'done').length, failed = b.items.filter(i => i.state === 'failed').length;
+  const LABEL = { waiting: 'Waiting', running: 'Working', done: 'Done', failed: 'Failed', stopped: 'Stopped' };
+  box.replaceChildren(h('div', { class: 'panel tred' },
+    h('div', null, h('h3', null, b.running ? 'Fixing videos without a transcript' : 'Finished'),
+      h('p', { class: 'trmeta' }, `${done} rebuilt · ${failed} couldn’t be done · ${b.items.length - done - failed} not done` + (b.note ? '. ' + b.note : ''))),
+    b.running ? h('div', { class: 'trrow' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => b.ctl.abort() }, 'Stop')) : null,
+    h('ul', { class: 'trlog' }, b.items.map(it => h('li', null,
+      h('span', { class: it.state === 'done' ? 'ok' : it.state === 'failed' ? 'bad' : 'smeta' }, LABEL[it.state] || it.state),
+      h('strong', null, it.title),
+      it.manager ? h('span', { class: 'smeta' }, it.manager) : null,
+      it.msg ? h('span', { class: 'smeta' }, it.msg) : null,
+      it.state === 'done' ? h('button', { class: 'linkbtn', type: 'button', onclick: () => openVideo(it.id) }, 'Open summary') : null,
+      it.state === 'failed' && !b.running ? h('button', { class: 'linkbtn', type: 'button', onclick: () => { state.tr.bulk = null; trSelect(it.id); } }, 'Paste it yourself') : null)))));
+}
+async function trBulkRun() {
+  if (state.tr.bulk && state.tr.bulk.running) return;
+  const d = state.tr.draft;
+  const msg = (m, bad) => { const el = $('trBulkMsg'); if (el) { el.textContent = m; el.style.color = bad ? 'var(--down)' : ''; } };
+  if (d && d.busy) { msg('Finish or stop the video you are working on first.', true); return; }
+  if (state.sampleStatus === 'pending') { msg('Claude is still connecting. Try again in a moment.', true); return; }
+  const LS = window.claudeLocal.status;
+  if (LS && !LS.apiKey) { msg(errCopy({ code: 'no_api_key' }), true); return; }
+  if (LS && LS.transcripts === false) { msg(errCopy({ code: 'no_transcript_pkg' }), true); return; }
+  if (!sample || state.sampleStatus === 'off') { msg('Summaries need Claude, which this view can’t reach.', true); return; }
+  const items = trMissing().map(v => ({ id: v.id, title: str(v.title) || 'Untitled video', manager: str(v.manager), state: 'waiting', msg: '' }));
+  if (!items.length) return;
+  const ctl = new AbortController();
+  const b = state.tr.bulk = { running: true, items, ctl, note: '' };
+  state.tr.sel = null; state.tr.draft = null;
+  renderTrList();
+  renderBulkLog();
+  const STOP_ALL = ['no_api_key', 'bad_api_key', 'no_credit', 'permission_denied', 'offline', 'yt_blocked', 'no_transcript_pkg', 'rate_limited'];
+  for (const it of items) {
+    if (ctl.signal.aborted) break;
+    const v = state.videos.find(x => x.id === it.id);
+    if (!v) { it.state = 'failed'; it.msg = 'No longer in the library.'; continue; }
+    it.state = 'running';
+    renderBulkLog();
+    try {
+      const r = await trProcess(v, ctl, m => { it.msg = m; renderBulkLog(); });
+      it.state = 'done';
+      it.msg = `${r.before} → ${r.after} points` + (r.lang === 'hi' ? ', built from the English translation' : '') +
+        (r.cut.length ? `. Part ${r.cut.join(', ')} of the translation may be cut short` : '') + '.';
+    } catch (e) {
+      if (e && e.code === 'cancelled') { it.state = 'stopped'; it.msg = 'Stopped.'; break; }
+      it.state = 'failed';
+      it.msg = errCopy(e);
+      noteSampleOff(e);
+      if (STOP_ALL.includes(e && e.code)) { b.note = 'Stopped early, because the same problem would stop the rest'; break; }
+    }
+    renderBulkLog();
+    renderTrList();
+  }
+  b.running = false;
+  renderBulkLog();
+  renderTrList();
+}
+
+function init() {
+  document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.tab === 'library' && state.tab === 'library' && state.openId) { closeDetail(); return; }
+    if (b.dataset.tab === 'hold' && state.tab === 'hold' && state.hold.view !== 'list') { backToHoldList(); showTab('hold'); return; }
+    showTab(b.dataset.tab);
+  }));
+  $('q').addEventListener('input', e => {
+    state.q = e.target.value;
+    if (state.openId) { state.openId = null; state.editing = false; }
+    renderLibrary();
+  });
+  $('mgrSelect').addEventListener('change', e => { state.manager = e.target.value; renderLibrary(); });
+  $('go').addEventListener('click', runAdd);
+  $('stop').addEventListener('click', () => { if (runCtl) runCtl.abort(); });
+  $('askGo').addEventListener('click', runAsk);
+  $('askStop').addEventListener('click', () => { if (askCtl) askCtl.abort(); });
+  $('askq').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) runAsk(); });
+  $('f-url').addEventListener('input', updateUrlHint);
+  $('f-tr').addEventListener('input', updateTrHint);
+  $('sugs').replaceChildren(...SUGGESTIONS.map(s => h('button', { class: 'sug', type: 'button', onclick: () => { $('askq').value = s; runAsk(); } }, s)));
+  $('w-add').addEventListener('click', addManager);
+  ['w-name', 'w-firm', 'w-role'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') addManager(); }));
+  $('f-mgr').addEventListener('input', () => {
+    const w = state.watch.find(m => mkey(m.name) === mkey($('f-mgr').value));
+    if (w && w.firm && !str($('f-amc').value)) $('f-amc').value = w.firm;
+  });
+  $('f-upbtn').addEventListener('click', () => $('f-file').click());
+  $('f-file').addEventListener('change', async e => {
+    const t = await readTextFile(e.target.files && e.target.files[0], $('trHint'));
+    e.target.value = '';
+    if (t == null) return;
+    $('f-tr').value = cleanUpload(t);
+    updateTrHint();
+  });
+  $('bk-export').addEventListener('click', exportLibrary);
+  if (window.claudeLocal) {
+    $('bk-import-wrap').hidden = false;
+    $('bk-import').addEventListener('click', () => $('bk-file').click());
+    $('bk-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; importLibrary(f); });
+  }
+  renderNotices();
+  renderLibrary();
+  renderWatch();
+  renderHold();
+  renderSectors();
+  renderTr();
+  connect();
+}
+
+init();
+})();
+</script>
+</body>
+</html>

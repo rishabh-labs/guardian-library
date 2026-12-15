@@ -140,6 +140,21 @@ CREATE TABLE IF NOT EXISTS video_summaries (
 
 CREATE INDEX IF NOT EXISTS idx_video_summaries_status
     ON video_summaries(status);
+
+-- The Manager views page's own documents (Say vs hold portfolios and checks,
+-- the watchlist, videos added by hand). See fm_store.py. Transcripts and
+-- translations go to data/private.db instead, which is never committed.
+CREATE TABLE IF NOT EXISTS fm_docs (
+    col TEXT NOT NULL,
+    id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (col, id)
+);
+CREATE TABLE IF NOT EXISTS fm_revs (
+    col TEXT PRIMARY KEY,
+    rev INTEGER NOT NULL DEFAULT 0
+);
 """
 
 

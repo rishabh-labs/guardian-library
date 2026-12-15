@@ -83,6 +83,11 @@ def admin_required(fn):
     return wrapper
 
 
+# Manager views: Sarthak's fund manager library, on this portal's data.
+from views_api import bp as views_bp  # noqa: E402
+app.register_blueprint(views_bp)
+
+
 @app.context_processor
 def inject_globals():
     return {"cfg": config}

@@ -68,6 +68,8 @@ def shelf_videos(shelf, redo=False, days=None):
             continue
         if have and have["status"] == "no_transcript" and not redo:
             continue                      # asked already; it has no captions
+        if have and have["status"] == "removed" and not redo:
+            continue                      # deleted on the Manager views page
         out.append(item)
     return out
 

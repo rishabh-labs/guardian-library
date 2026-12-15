@@ -226,12 +226,20 @@ check("failures counted apart", tally["failed"], 3)
 
 section("transcripts are not published (the repository is public)")
 probe = "Markets are fairly valued."
+import sqlite3  # noqa: E402
+import fm_store  # noqa: E402
 before = tr.get(item["id"])
-check("text was stored while summarising", probe in before["text"], True)
-cleared = tr.forget_text()
-check("every stored transcript cleared", cleared >= 4, True)
+check("text is there for the portal", probe in before["text"], True)
+pub = sqlite3.connect(config.DB_PATH).execute(
+    "SELECT COUNT(*) FROM transcripts WHERE text != ''").fetchone()[0]
+check("but none of it in the published database", pub, 0)
+check("it lives in the private file instead",
+      os.path.basename(fm_store.private_path()), "private.db")
+check("which git never sees", "data/" in open(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), ".gitignore"),
+    encoding="utf-8").read(), True)
+check("forget_text has nothing to clear", tr.forget_text(), 0)
 after = tr.get(item["id"])
-check("text gone", after["text"], "")
 check("measurements kept", (after["chars"], after["coverage"], after["complete"]),
       (before["chars"], before["coverage"], before["complete"]))
 check("summary untouched", vs.get(item["id"])["status"], "done")
@@ -240,8 +248,7 @@ try:
     raw += open(config.DB_PATH + "-wal", "rb").read()
 except FileNotFoundError:
     pass
-check("not left behind in the file's free pages", probe.encode() in raw, False)
-check("a second pass has nothing to do", tr.forget_text(), 0)
+check("not anywhere in the published file's bytes", probe.encode() in raw, False)
 
 print()
 if failures:

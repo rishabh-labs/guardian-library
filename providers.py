@@ -30,7 +30,17 @@ FIELDS = ("headline", "summary", "highlights", "portfolio_actions",
 
 
 class ProviderError(RuntimeError):
-    """The provider could not produce a summary."""
+    """The provider could not produce a summary.
+
+    `code` is the short reason the Manager views page understands (the same
+    codes its own server used), so it can say something useful rather than
+    "the connection dropped".
+    """
+
+    def __init__(self, message, code="api_error", reason=""):
+        super().__init__(message)
+        self.code = code
+        self.reason = reason
 
 
 # ---------------------------------------------------------------- discovery
@@ -138,12 +148,29 @@ def summarise_via_claude_code(system, context, text, tool_schema):
     return _parse_payload(_run_claude_code(prompt))
 
 
+# Claude Code arrives dressed for writing software: its own instructions and
+# tool definitions, about 20,000 tokens re-sent with every call. None of it helps
+# summarise an interview, and it was half of what each summary cost against the
+# subscription. These flags strip it - measured 28,800 tokens down to 650 for
+# the same one-line prompt - and the sign-in is untouched.
+LEAN_SYSTEM = ("You are a careful research assistant for an Indian wealth "
+               "manager. Do exactly what the user's message asks, in the "
+               "format it asks for.")
+
+
+def _lean_args(tier=""):
+    args = ["--tools", "", "--strict-mcp-config", "--system-prompt", LEAN_SYSTEM]
+    if tier == "quick" and config.CLAUDE_CLI_QUICK_MODEL:
+        args += ["--model", config.CLAUDE_CLI_QUICK_MODEL]
+    elif config.CLAUDE_CLI_MODEL:
+        args += ["--model", config.CLAUDE_CLI_MODEL]
+    return args
+
+
 def _run_claude_code(prompt):
     """Send one prompt through headless Claude Code, return the reply text."""
     exe = find_claude_cli()
-    cmd = [exe, "-p", "--output-format", "json"]
-    if config.CLAUDE_CLI_MODEL:
-        cmd += ["--model", config.CLAUDE_CLI_MODEL]
+    cmd = [exe, "-p", "--output-format", "json"] + _lean_args()
 
     try:
         proc = subprocess.run(
@@ -155,7 +182,8 @@ def _run_claude_code(prompt):
             f"Claude Code timed out after {config.CLAUDE_CLI_TIMEOUT}s")
 
     if proc.returncode != 0:
-        raise ProviderError(_explain_failure(proc))
+        msg = _explain_failure(proc)
+        raise ProviderError(msg, *_classify_failure(msg)[1:])
 
     try:
         envelope = json.loads(proc.stdout)
@@ -164,7 +192,8 @@ def _run_claude_code(prompt):
             f"could not read Claude Code output: {proc.stdout[:200]!r}")
 
     if envelope.get("is_error"):
-        raise ProviderError(_explain_failure(proc, envelope))
+        msg = _explain_failure(proc, envelope)
+        raise ProviderError(msg, *_classify_failure(msg)[1:])
 
     return envelope.get("result", "")
 
@@ -181,12 +210,115 @@ def _explain_failure(proc, envelope=None):
             detail = ""
     if not detail:
         detail = (proc.stderr or proc.stdout or "").strip()[:300]
-    if "not logged in" in detail.lower() or "/login" in detail:
+    return _classify_failure(detail)[0]
+
+
+def _classify_failure(detail):
+    """(message, code, reason) for a CLI failure's own words."""
+    low = detail.lower()
+    if "not logged in" in low or "/login" in detail:
         return ("Claude Code is not signed in. Open a terminal and run "
-                "'claude' once, sign in, then try again.")
-    if "limit" in detail.lower():
-        return f"Claude Code usage limit reached: {detail}"
-    return f"Claude Code failed: {detail}"
+                "'claude' once, sign in, then try again.", "no_api_key", "")
+    if "limit" in low:
+        return (f"Claude Code usage limit reached: {detail}",
+                "rate_limited", "usage_limit")
+    if "overloaded" in low or "529" in detail:
+        return f"Claude is overloaded right now: {detail}", "overloaded", ""
+    if "too long" in low or "too large" in low or "context" in low:
+        return f"Too long to send: {detail}", "prompt_too_large", ""
+    return f"Claude Code failed: {detail}", "api_error", ""
+
+
+def complete(prompt, images=None, tier=""):
+    """One Claude call for the Manager views page: {'text', 'truncated'}.
+
+    `prompt` is a string, or a list of {role, content} turns. `images` are
+    {media_type, data(base64)} - factsheet pages, so charts can be read. They
+    go through the CLI's stream-json input, which takes content blocks the
+    way the API does. `tier` "quick" uses the faster model, as the spec's
+    translation step asks.
+    """
+    if config.ANALYSIS_PROVIDER != "claude_code":
+        return _complete_via_api(prompt, images, tier)
+    if isinstance(prompt, list):
+        prompt = "\n\n".join(f"{t.get('role', 'user').upper()}: {t.get('content', '')}"
+                              for t in prompt if isinstance(t, dict))
+    blocks = [{"type": "image",
+               "source": {"type": "base64",
+                          "media_type": im.get("media_type") or "image/jpeg",
+                          "data": im["data"]}}
+              for im in (images or []) if im.get("data")]
+    blocks.append({"type": "text", "text": str(prompt)})
+    message = {"type": "user", "message": {"role": "user", "content": blocks}}
+
+    exe = find_claude_cli()
+    cmd = [exe, "-p", "--input-format", "stream-json",
+           "--output-format", "stream-json", "--verbose"] + _lean_args(tier)
+    try:
+        proc = subprocess.run(
+            cmd, input=json.dumps(message) + "\n", capture_output=True,
+            text=True, encoding="utf-8", errors="replace",
+            timeout=config.CLAUDE_CLI_PAGE_TIMEOUT, env=_clean_env())
+    except subprocess.TimeoutExpired:
+        raise ProviderError(
+            f"Claude took longer than {config.CLAUDE_CLI_PAGE_TIMEOUT}s",
+            "overloaded")
+
+    result = None
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                ev = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if ev.get("type") == "result":
+                result = ev
+    if result is None:
+        detail = (proc.stderr or proc.stdout or "no reply").strip()[-300:]
+        msg, code, reason = _classify_failure(detail)
+        raise ProviderError(msg, code, reason)
+    text = str(result.get("result") or "").strip()
+    if result.get("is_error"):
+        msg, code, reason = _classify_failure(text or result.get("subtype", ""))
+        raise ProviderError(msg, code, reason)
+    if result.get("stop_reason") == "refusal":
+        raise ProviderError("Claude declined this request.", "refused")
+    if not text:
+        raise ProviderError("No answer came back.", "empty_completion")
+    return {"text": text,
+            "truncated": result.get("stop_reason") == "max_tokens"}
+
+
+def _complete_via_api(prompt, images, tier):
+    """The paid path, for a machine with an API key instead of the CLI."""
+    if not config.ANTHROPIC_API_KEY:
+        raise ProviderError("ANTHROPIC_API_KEY is not set", "no_api_key")
+    import anthropic
+    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+    if isinstance(prompt, list):
+        messages = [{"role": t.get("role", "user"), "content": str(t.get("content", ""))}
+                    for t in prompt if isinstance(t, dict)]
+    else:
+        messages = [{"role": "user", "content": str(prompt)}]
+    if images:
+        last = messages[-1]
+        last["content"] = ([{"type": "image", "source": {
+            "type": "base64", "media_type": im.get("media_type") or "image/jpeg",
+            "data": im["data"]}} for im in images if im.get("data")]
+            + [{"type": "text", "text": last["content"]}])
+    model = (config.CLASSIFY_MODEL if tier == "quick"
+             else config.VIDEO_SUMMARY_MODEL)
+    with client.messages.stream(model=model,
+                                max_tokens=config.VIDEO_SUMMARY_MAX_TOKENS,
+                                messages=messages) as stream:
+        msg = stream.get_final_message()
+    if msg.stop_reason == "refusal":
+        raise ProviderError("Claude declined this request.", "refused")
+    text = "".join(b.text for b in msg.content if b.type == "text").strip()
+    if not text:
+        raise ProviderError("No answer came back.", "empty_completion")
+    return {"text": text, "truncated": msg.stop_reason == "max_tokens"}
 
 
 CLASSIFY_INSTRUCTION = """You sort a fund house's video output for an analyst who

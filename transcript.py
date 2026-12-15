@@ -255,11 +255,38 @@ def save(item_id, chosen, tracks_seen=1):
                  last_caption_secs=excluded.last_caption_secs,
                  complete=excluded.complete, tracks_seen=excluded.tracks_seen,
                  fetched_at=excluded.fetched_at, error=''""",
-            (item_id, chosen["text"], chosen["lang"],
+            # The words themselves are not kept in the published database:
+            # they go to data/private.db below, which is never committed.
+            (item_id, "", chosen["lang"],
              int(chosen["generated"]), chosen["chars"], chosen["bytes"],
              chosen["coverage"], chosen["last_caption_secs"],
              int(complete), tracks_seen, db.now_iso()))
+    conn.close()
+    _keep_private(item_id, chosen["text"], chosen["lang"])
     return complete
+
+
+def _ytid_of(item_id):
+    item = db.get_item(item_id)
+    return video_id(item["url"]) if item else ""
+
+
+def _keep_private(item_id, text, lang):
+    """Store the words where the Manager views page's Transcripts tab reads them."""
+    import fm_store
+    ytid = _ytid_of(item_id)
+    if ytid and text:
+        fm_store.write("transcripts", ytid, "set", {
+            "text": text, "lang": "hi" if lang.startswith("hi") else lang,
+            "savedAt": db.now_iso(), "source": "youtube-captions"})
+
+
+def private_text(item_id):
+    """The words of a transcript, from the private store, or ''."""
+    import fm_store
+    ytid = _ytid_of(item_id)
+    doc = fm_store.get("transcripts", ytid) if ytid else None
+    return (doc or {}).get("text", "")
 
 
 def save_failure(item_id, message):
@@ -282,7 +309,12 @@ def get(item_id):
     row = conn.execute("SELECT * FROM transcripts WHERE item_id = ?",
                        (item_id,)).fetchone()
     conn.close()
-    return dict(row) if row else None
+    if not row:
+        return None
+    out = dict(row)
+    if not out["text"]:
+        out["text"] = private_text(item_id)
+    return out
 
 
 def forget_text():

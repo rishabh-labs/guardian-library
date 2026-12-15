@@ -59,6 +59,8 @@
          class="{{ 'on' if request.endpoint == 'newsletters' }}">Newsletters</a>
       <a href="{{ url_for('analysis') }}"
          class="{{ 'on' if request.endpoint == 'analysis' }}">Analysis</a>
+      <a href="{{ url_for('views.page') }}"
+         title="Sector views, say vs hold, and every summary filed by manager">Manager views</a>
       {% if not cfg.STATIC_EXPORT %}
         <a href="{{ url_for('upload_page') }}"
            class="{{ 'on' if request.endpoint in ('upload_page', 'upload_newsletter') }}">Upload</a>

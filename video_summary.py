@@ -465,6 +465,33 @@ def summarise_item(item, refetch=False):
     return "done"
 
 
+def store_from_page(item_id, summary):
+    """A summary written on the Manager views page, for a collected video.
+
+    The page normalises the reply itself (the spec's normalizeSummary), so it
+    is stored as given. The transcript's measurements are kept from the last
+    fetch, since the page sends only the summary.
+    """
+    old = get(item_id) or {}
+    _store(item_id, "done", summary, old.get("transcript_chars") or 0,
+           old.get("transcript_complete", 1) if old else 1,
+           old.get("parts") or 1, "")
+
+
+def remove(item_id):
+    """Deleted on the page: hide the summary and keep the batch from redoing it.
+
+    The row stays, marked 'removed', because a missing row is exactly what
+    the overnight run looks for - deleting it outright would bring the
+    summary straight back. Summarize on the shelf card still works.
+    """
+    conn = db.connect()
+    with conn:
+        conn.execute("UPDATE video_summaries SET status = 'removed' "
+                     "WHERE item_id = ?", (item_id,))
+    conn.close()
+
+
 def _store(item_id, status, summary, chars, complete, parts, error):
     conn = db.connect()
     with conn:
