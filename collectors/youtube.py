@@ -274,12 +274,17 @@ def collect_search(source):
 def _search_page(items, source, terms, window):
     """Turn one page of search hits into items, dropping what doesn't belong."""
     out = []
+    # A namesake the context checks let through - "Niket Shah Plus" sells
+    # solar panels - is shut out by the source's exclude pattern.
+    _include, exclude = _channel_filters(source)
     for it in items:
         sn = it["snippet"]
         vid = it["id"].get("videoId")
         if not vid:
             continue
         blob = f"{sn.get('title','')} {sn.get('description','')} {sn.get('channelTitle','')}"
+        if exclude and exclude.search(blob):
+            continue
         if not util.is_relevant(blob, terms):
             continue
         # The name matched, but is this even about finance?

@@ -7,10 +7,10 @@ Run in cloud:  gunicorn app:app
 import logging
 import os
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta
 from functools import wraps
 
-from flask import (Flask, flash, jsonify, redirect, render_template, request,
+from flask import (Flask, abort, flash, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
 
 import analyse
@@ -19,6 +19,7 @@ import collectors
 import config
 import db
 import providers
+import reading
 import transcript
 import uploads_store
 import video_summary
@@ -161,7 +162,21 @@ def month_name(period):
 
 @app.route("/")
 def index():
-    return shelf("strategies")
+    """The front page: what is new this week, and what the managers think."""
+    import dashboard
+    import video_summary
+    videos = dashboard.latest_videos(9)
+    return render_template(
+        "home.html",
+        counts=dashboard.counts(),
+        videos=videos,
+        vsums=video_summary.get_many([v["id"] for v in videos]),
+        mood=dashboard.mood(),
+        pulse=dashboard.sector_pulse(),
+        reads=dashboard.reads_preview(),
+        today=datetime.now(reading.IST),
+        last_run=db.last_run(),
+    )
 
 
 @app.get("/shelf/<bucket>")
@@ -331,6 +346,32 @@ def newsletters():
         filters={"house": house or "", "period": period or "", "q": search or ""},
         total=total,
     )
+
+
+@app.get("/reading")
+@app.get("/reading/<week>")
+def reading_page(week=None):
+    """The Weekly reads: fund house letters and picked essays, by week."""
+    import reading
+    eds = reading.editions()
+    weeks = sorted(eds, reverse=True)
+    if week:
+        monday = reading.parse_week(week)
+        if monday not in eds:
+            abort(404)
+    else:
+        monday = reading.default_week(weeks)
+    ed = eds.get(monday, {"letters": [], "factsheets": [], "articles": []})
+    ids = [r["id"] for part in ed.values() for r in part]
+    i = weeks.index(monday) if monday in weeks else -1
+    return render_template(
+        "reading.html",
+        monday=monday, ed=ed, label=reading.label,
+        newer=weeks[i - 1] if i > 0 else None,
+        older=weeks[i + 1] if 0 <= i < len(weeks) - 1 else None,
+        recent=weeks[:12], current=reading.this_week(),
+        summaries=db.summaries_by_item(ids),
+        insights=db.insights_for(ids))
 
 
 @app.get("/newsletter/<int:item_id>")

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Guardian Library{% endblock %}
+{% block content %}
+
+{# ------------------------------------------------------------------ hero #}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow" id="today">{{ today.strftime('%A, ') }}{{ today.day }}{{ today.strftime(' %B %Y') }}</p>
+    <h1><span id="greet">Welcome back.</span><br>
+      <em>Only the research that moves your money.</em></h1>
+    <p class="lede">Fund managers' latest thinking, the week's best letters and essays, and where
+      the smart money is leaning, all in one place.</p>
+    <div class="hero-cta">
+      <a class="btn lg" href="{{ url_for('reading_page') }}">Open this week's reads</a>
+      <a class="btn ghost lg" href="{{ url_for('views.page') }}">Sector views &amp; say vs hold</a>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <a class="kpi" href="{{ url_for('shelf', bucket='strategies') }}">
+      <span class="kpi-n">{{ counts.videos_week }}</span>
+      <span class="kpi-l">new manager videos<br>this week</span>
+    </a>
+    <a class="kpi" href="{{ url_for('reading_page') }}">
+      <span class="kpi-n">{{ (reads.n_letters + reads.n_articles) if reads else 0 }}</span>
+      <span class="kpi-l">reads in {{ 'this' if reads and reads.is_current else 'last' }}<br>week's edition</span>
+    </a>
+    <a class="kpi" href="{{ url_for('views.page') }}">
+      <span class="kpi-n">{{ counts.summaries }}</span>
+      <span class="kpi-l">videos summarised<br>into key views</span>
+    </a>
+    <a class="kpi" href="{{ url_for('shelf', bucket='knowledge') }}">
+      <span class="kpi-n">{{ counts.houses }}</span>
+      <span class="kpi-l">fund houses and<br>writers followed</span>
+    </a>
+  </div>
+</section>
+
+{# ------------------------------------------------------- main dashboard #}
+<div class="dash">
+  <section class="dpanel dash-videos">
+    <header class="dhead">
+      <div>
+        <h2>Latest from the managers</h2>
+        <p>English interviews and talks, over {{ cfg.MIN_VIDEO_SECONDS // 60 }} minutes</p>
+      </div>
+      <a class="dlink" href="{{ url_for('shelf', bucket='strategies') }}">All videos &rarr;</a>
+    </header>
+    <div class="vgrid">
+      {% for it in videos %}
+        {% set vs = vsums.get(it.id) %}
+        <article class="vcard">
+          <a class="vthumb" href="{{ it.url }}" target="_blank" rel="noopener">
+            {% if it.thumbnail %}<img src="{{ it.thumbnail }}" alt="" loading="lazy">{% endif %}
+            {% if it.duration_secs %}<span class="vdur">{{ it.duration_secs // 60 }} min</span>{% endif %}
+            <span class="vplay" aria-hidden="true"></span>
+          </a>
+          <div class="vbody">
+            <div class="vhouse">{{ it.house or it.fund_name }}
+              {% if it.published_at %}<span>· {{ it.published_at | when }}</span>{% endif %}</div>
+            <h3><a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a></h3>
+            {% if vs and vs.status == 'done' and vs.headline %}
+              <a class="vtake {{ vs.stance }}" href="{{ url_for('video_summary_page', item_id=it.id) }}">
+                <span class="dot"></span>{{ vs.headline }}</a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="dash-side">
+    <section class="dpanel">
+      <header class="dhead">
+        <div>
+          <h2>Market mood</h2>
+          <p>How managers read Indian equities, last {{ mood.days }} days</p>
+        </div>
+      </header>
+      {% if mood.total %}
+        {% set lead = mood.parts | sort(attribute='n', reverse=true) | first %}
+        <div class="mood-lead {{ lead.key }}">Mostly {{ lead.label | lower }}</div>
+        <div class="moodbar">
+          {% for p in mood.parts if p.n %}
+            <span class="{{ p.key }}" style="width: {{ p.pct }}%" title="{{ p.label }}: {{ p.n }}"></span>
+          {% endfor %}
+        </div>
+        <ul class="moodkey">
+          {% for p in mood.parts %}
+            <li class="{{ p.key }}"><span class="dot"></span>{{ p.label }}
+              <b>{{ p.pct }}%</b><span class="quiet">{{ p.n }}</span></li>
+          {% endfor %}
+        </ul>
+        <p class="fine">From {{ mood.total }} summarised video{{ 's' if mood.total != 1 }}.</p>
+      {% else %}
+        <p class="empty">No summaries in the last {{ mood.days }} days yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="dpanel">
+      <header class="dhead">
+        <div>
+          <h2>Sector pulse</h2>
+          <p>Most discussed sectors, and which way managers lean</p>
+        </div>
+        <a class="dlink" href="{{ url_for('views.page') }}">Full grid &rarr;</a>
+      </header>
+      {% if pulse %}
+        <ul class="pulse">
+          {% for r in pulse %}
+            <li title="{{ r.who | join(', ') }}">
+              <span class="pname">{{ r.name }}</span>
+              <span class="ptrack">
+                {% if r.pos %}<span class="pos" style="width: {{ r.w_pos }}%"></span>{% endif %}
+                {% if r.neu %}<span class="neu" style="width: {{ r.w_neu }}%"></span>{% endif %}
+                {% if r.neg %}<span class="neg" style="width: {{ r.w_neg }}%"></span>{% endif %}
+              </span>
+              <span class="pnum">
+                {% if r.pos %}<b class="pos">{{ r.pos }}&uarr;</b>{% endif %}
+                {% if r.neg %}<b class="neg">{{ r.neg }}&darr;</b>{% endif %}
+                {% if not r.pos and not r.neg %}<b>{{ r.neu }}&middot;</b>{% endif %}
+              </span>
+            </li>
+          {% endfor %}
+        </ul>
+        <p class="fine"><span class="k pos"></span>bullish <span class="k neu"></span>neutral
+          <span class="k neg"></span>bearish &middot; hover a row for who said it</p>
+      {% else %}
+        <p class="empty">Sector views appear once videos are summarised.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+
+{# ------------------------------------------------------------ the reads #}
+{% if reads and reads['items'] %}
+<section class="dpanel">
+  <header class="dhead">
+    <div>
+      <h2>Weekly reads &middot; {{ reads.label }}</h2>
+      <p>Fund-house letters and essays worth presenting to the team
+        {%- if reads.n_pdf %} &middot; {{ reads.n_pdf }} as PDF{% endif %}</p>
+    </div>
+    <a class="dlink" href="{{ url_for('reading_page') }}">The full list &rarr;</a>
+  </header>
+  <ol class="rgrid">
+    {% for r in reads['items'] %}
+      <li class="rcard">
+        <div class="rtop">
+          <span class="rsrc">{{ r.source }}</span>
+          {% if r.is_pdf %}<span class="tag document">PDF</span>{% endif %}
+        </div>
+        <a class="rtitle" href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+        {% if r.summary %}<p>{{ r.summary | striptags | truncate(150) }}</p>{% endif %}
+        <div class="ract">
+          {% if r.is_pdf %}
+            <a class="btn sm" href="{{ r.url }}" target="_blank" rel="noopener" download>Download PDF</a>
+          {% else %}
+            <a class="btn ghost sm" href="{{ r.url }}" target="_blank" rel="noopener">Read</a>
+          {% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------- the shelves #}
+<section class="tiles">
+  <a class="tile" href="{{ url_for('shelf', bucket='strategies') }}">
+    <span class="ticon">
+      <svg viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg></span>
+    <b>Strategies</b><span>Every video from the products we hold and have held</span>
+  </a>
+  <a class="tile" href="{{ url_for('shelf', bucket='knowledge') }}">
+    <span class="ticon">
+      <svg viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zm0 0v13"/></svg></span>
+    <b>Knowledge Centre</b><span>Managers we follow to learn from</span>
+  </a>
+  <a class="tile" href="{{ url_for('newsletters') }}">
+    <span class="ticon">
+      <svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h6"/></svg></span>
+    <b>Newsletters</b><span>Every fund-house letter, month by month</span>
+  </a>
+  <a class="tile" href="{{ url_for('views.page') }}">
+    <span class="ticon">
+      <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></span>
+    <b>Manager views</b><span>Sector grid, say vs hold, every summary by manager</span>
+  </a>
+</section>
+
+<script>
+(function () {
+  const h = new Date().getHours();
+  const g = h < 5 ? 'Working late?' : h < 12 ? 'Good morning.' : h < 17 ? 'Good afternoon.' : 'Good evening.';
+  document.getElementById('greet').textContent = g;
+  document.getElementById('today').textContent = new Date().toLocaleDateString('en-IN',
+    {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+})();
+</script>
+{% endblock %}

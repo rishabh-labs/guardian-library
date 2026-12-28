@@ -24,6 +24,7 @@ REGISTRY = {
     "page_pdfs":       (newsletters.collect_page_pdfs,
                         "Every PDF a page references"),
     "rss":             (news.collect_rss,         "RSS feed"),
+    "reading_feed":    (news.collect_reading_feed, "Weekly reads feed"),
     "podcast_feed":    (podcasts.collect_show_feed, "Podcast feed"),
     "page_watch":      (watch.collect_page,       "Website watch"),
     # Kept so existing rows still resolve, but no longer created by the

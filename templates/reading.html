@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Weekly reads — Guardian Library{% endblock %}
+{% macro when(r) -%}
+  {%- set d = (r.published_at or r.fetched_at or '')[:10] -%}
+  {%- if d -%}{{ d | when }}{%- endif -%}
+{%- endmacro %}
+{% macro entry(r) %}
+  <li class="wr-item">
+    <div class="read-top">
+      <span class="read-src">{{ r.source }}</span>
+      {% if r.is_pdf %}<span class="tag document">PDF</span>{% endif %}
+      <span class="quiet">{{ when(r) }}</span>
+    </div>
+    <a class="read-title" href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title }}</a>
+    {% set s = summaries.get(r.id) %}
+    {% if s and s.headline %}
+      <div class="read-sum"><strong>{{ s.headline }}</strong>{% if s.summary %} {{ s.summary }}{% endif %}</div>
+    {% elif r.summary %}
+      <div class="read-sum">{{ r.summary[:280] }}{% if r.summary|length > 280 %}…{% endif %}</div>
+    {% endif %}
+    <div class="read-actions">
+    {% if r.is_pdf %}
+      <a class="btn sm" href="{{ r.url }}" target="_blank" rel="noopener" download
+         title="Opens the fund house's own PDF - save it, mark it up, present it">Download PDF</a>
+    {% else %}
+      <a class="btn ghost sm" href="{{ r.url }}" target="_blank" rel="noopener">Read</a>
+    {% endif %}
+    {% if r.kind != 'article' %}
+      {% set c = insights.get(r.id, []) | length %}
+      <a class="read-notes" href="{{ url_for('newsletter', item_id=r.id) }}"
+         title="The team's notes on this letter">Team notes{% if c %} ({{ c }}){% endif %}</a>
+    {% endif %}
+    </div>
+  </li>
+{% endmacro %}
+{% block content %}
+<div class="reading">
+  <div class="read-head">
+    <div>
+      <h1>Weekly reads</h1>
+      <p class="quiet">Market letters and outlooks from Indian fund houses, and a few writers worth the time — gathered automatically, one edition a week, for the daily read-out.</p>
+    </div>
+  </div>
+
+  {% if monday %}
+  <div class="read-nav">
+    {% if older %}<a class="chip" href="{{ url_for('reading_page', week=older.isoformat()) }}">← {{ label(older) }}</a>{% endif %}
+    <h2>Week of {{ label(monday) }}{% if monday == current %} <span class="quiet" style="font-weight:400">· this week, so far</span>{% elif (current - monday).days == 7 %} <span class="quiet" style="font-weight:400">· last week</span>{% endif %}</h2>
+    {% if newer %}<a class="chip" href="{{ url_for('reading_page', week=newer.isoformat()) }}">{{ label(newer) }} →</a>{% endif %}
+  </div>
+
+  {% set n = ed.letters|length + ed.articles|length + ed.factsheets|length %}
+  {% if ed.letters %}
+    <section class="panel">
+      {% set npdf = ed.letters | selectattr('is_pdf') | list | length %}
+      <h3>Fund house letters <span class="quiet">· {{ ed.letters|length }}{% if npdf %} · {{ npdf }} as PDF{% endif %}</span></h3>
+      <ul class="reads">{% for r in ed.letters %}{{ entry(r) }}{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if ed.articles %}
+    <section class="panel">
+      <h3>Essays &amp; analysis <span class="quiet">· {{ ed.articles|length }}</span></h3>
+      <ul class="reads">{% for r in ed.articles %}{{ entry(r) }}{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if ed.factsheets %}
+    <section class="panel">
+      <h3>Factsheets <span class="quiet">· {{ ed.factsheets|length }} · for the numbers</span></h3>
+      <ul class="reads">{% for r in ed.factsheets %}{{ entry(r) }}{% endfor %}</ul>
+    </section>
+  {% endif %}
+  {% if not n %}
+    <div class="empty"><h2>Nothing new this week yet</h2><p>New letters are collected every morning.</p></div>
+  {% endif %}
+
+  {% if recent|length > 1 %}
+    <div class="read-weeks">
+      <span class="quiet">Earlier weeks:</span>
+      {% for w in recent %}
+        <a class="chip {{ 'on' if w == monday }}" href="{{ url_for('reading_page', week=w.isoformat()) }}">{{ label(w) }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% else %}
+    <div class="empty"><h2>No reading collected yet</h2><p>Sources are listed in <code>reading_sources.py</code>; the daily run fills this page.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

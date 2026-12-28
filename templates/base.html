@@ -12,47 +12,41 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,500&display=swap">
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,800;1,500&display=swap">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   {% if cfg.has_logo() %}
     <link rel="icon" href="{{ url_for('static', filename=cfg.logo_file()) }}">
   {% endif %}
 </head>
 <body>
-{# The masthead follows the house format: logo tile, THE, the wordmark in a
-   high-contrast serif, tagline underneath. #}
-<div class="masthead">
-  <a class="mh-inner" href="{{ url_for('index') }}">
-    <span class="mh-logo">
-      {% if cfg.has_logo() %}
-        <img src="{{ url_for('static', filename=cfg.logo_file()) }}"
-             alt="Guardian Capital">
-      {% else %}
-        {# Stand-in until static/logo.png is saved. Deliberately the house
-           wordmark rather than an invented mark. #}
-        <span class="mh-fallback">
-          <span class="mh-fb-name">Guardian</span>
-          <span class="mh-fb-sub">Capital</span>
-        </span>
-      {% endif %}
-    </span>
-    <span class="mh-words">
-      <span class="mh-the">The</span>
-      <span class="mh-name">{{ cfg.SITE_NAME }}</span>
-    </span>
-  </a>
-  <p class="mh-tagline">{{ cfg.SITE_TAGLINE }}</p>
-</div>
-
+{# One slim, sticky header: the house logo tile and wordmark, then the nav.
+   The tall masthead it replaces pushed every page's content below the fold. #}
 <header class="topbar">
   <div class="wrap">
+    <a class="brand" href="{{ url_for('index') }}" title="{{ cfg.SITE_TAGLINE }}">
+      <span class="mh-logo">
+        {% if cfg.has_logo() %}
+          <img src="{{ url_for('static', filename=cfg.logo_file()) }}" alt="Guardian Capital">
+        {% else %}
+          <span class="mh-fallback"><span class="mh-fb-name">G</span></span>
+        {% endif %}
+      </span>
+      <span class="b-words">
+        <span class="mh-the">The</span>
+        <span class="b-name">{{ cfg.SITE_NAME }}</span>
+      </span>
+    </a>
     <nav>
+      <a href="{{ url_for('index') }}" class="{{ 'on' if request.endpoint == 'index' }}">Home</a>
+      <a href="{{ url_for('reading_page') }}"
+         class="{{ 'on' if request.endpoint == 'reading_page' }}"
+         title="This week's market letters and essays, for the daily presentation">Weekly reads</a>
       {% for key, label, _desc in cfg.BUCKETS %}
         {# The in-house shelf needs the running portal to stream from, so it is
            not part of the static build and must not be linked from it. #}
         {% if not (cfg.STATIC_EXPORT and key == 'inhouse') %}
           <a href="{{ url_for('shelf', bucket=key) }}"
-             class="{{ 'on' if request.endpoint in ('shelf', 'index') and bucket == key }}">{{ label }}</a>
+             class="{{ 'on' if request.endpoint == 'shelf' and bucket == key }}">{{ label }}</a>
         {% endif %}
       {% endfor %}
       <a href="{{ url_for('newsletters') }}"
@@ -67,15 +61,8 @@
         <a href="{{ url_for('admin') }}"
            class="{{ 'on' if request.endpoint == 'admin' }}">Admin</a>
       {% endif %}
+      {% if session.get('admin') %}<a href="{{ url_for('logout') }}">Sign out</a>{% endif %}
     </nav>
-    <div class="spacer"></div>
-    {% if last_run %}
-      <span class="runstamp" title="{{ last_run.finished_at }}">
-        last checked {{ last_run.finished_at | when }}
-        {%- if last_run.sources_fail %} · <span class="warn">{{ last_run.sources_fail }} source(s) failing</span>{% endif %}
-      </span>
-    {% endif %}
-    {% if session.get('admin') %}<a class="quiet" href="{{ url_for('logout') }}">Sign out</a>{% endif %}
   </div>
 </header>
 
@@ -87,6 +74,18 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <span>The Guardian Library &middot; {{ cfg.SITE_TAGLINE }}</span>
+    <span class="spacer"></span>
+    {% if last_run %}
+      <span title="{{ last_run.finished_at }}">Updated {{ last_run.finished_at | when }}
+        {%- if last_run.sources_fail and not cfg.STATIC_EXPORT %} &middot;
+          <span class="warn">{{ last_run.sources_fail }} source(s) failing</span>{% endif %}</span>
+    {% endif %}
+  </div>
+</footer>
 
 <script>
 function post(url, body) {

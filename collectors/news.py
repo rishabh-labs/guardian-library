@@ -100,3 +100,33 @@ def collect_rss(source):
                 break
         out.append(item)
     return out
+
+
+def collect_reading_feed(source):
+    """A writer or publisher picked for the Weekly reads, as 'article' items.
+
+    Unlike collect_rss this honours the source's include/exclude patterns,
+    matched against the title: a good publisher still mixes in fund notices,
+    "meet the writer" posts and the like, and those are not worth a team's
+    reading time.
+    """
+    import re
+    feed = feedparser.parse(util.fetch(source["value"]).content)
+    if feed.bozo and not feed.entries:
+        raise RuntimeError(f"unreadable feed: {feed.bozo_exception}")
+    inc = re.compile(source["include_re"]) if source.get("include_re") else None
+    exc = re.compile(source["exclude_re"]) if source.get("exclude_re") else None
+    window = util.window_days(source)
+    out = []
+    for e in feed.entries:
+        item = _entry_to_item(e, source, kind="article")
+        if not item["canonical_url"] or util.too_old(item["published_at"], window):
+            continue
+        if inc and not inc.search(item["title"]):
+            continue
+        if exc and exc.search(item["title"]):
+            continue
+        # A teaser, not the piece: the site is public, the article is theirs.
+        item["summary"] = item["summary"][:600]
+        out.append(item)
+    return out

@@ -39,6 +39,9 @@ jobs:
       ANALYSIS_PROVIDER: api
       ENABLE_SCHEDULER: "0"
       PYTHONIOENCODING: utf-8
+      # Set once the CLAUDE_CODE_OAUTH_TOKEN repository secret exists. Until
+      # then the summary step is skipped and everything else runs as before.
+      HAS_CLAUDE: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +54,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Register the Weekly reads sources and named managers
+        # reading_sources.py is the list; this makes the database match it, so
+        # adding a fund house is an edit to that file and nothing else.
+        run: python reading_sources.py && python knowledge_people.py
+
       - name: Collect
         # Never fail the run on a collection error. One fund house returning 403
         # must not stop the site being rebuilt and published from what we have.
@@ -61,11 +69,35 @@ jobs:
         # through the GitHub website; this puts it on the Newsletters shelf.
         run: python import_inbox.py
 
+      - name: Summarise the new manager videos
+        # The same summaries the laptop makes, made here instead, so they keep
+        # coming with the laptop switched off. Runs on the Claude subscription
+        # through a token the owner adds as a repository secret (created with
+        # `claude setup-token`). Capped per run to keep the daily use small, and
+        # never allowed to fail the run: YouTube may refuse transcripts to
+        # cloud machines, and then the site is still built from what we have.
+        if: env.HAS_CLAUDE == 'true'
+        timeout-minutes: 45
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANALYSIS_PROVIDER: claude_code
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          python summarise_videos.py --shelf strategies --days 10 --limit 10 || echo "summaries stopped early"
+          python summarise_videos.py --shelf knowledge --days 10 --limit 10 || echo "summaries stopped early"
+
       - name: Build the static site
         # A project site lives under /<repo>/, so every link needs that prefix.
         env:
           STATIC_BASE_PATH: /${{ github.event.repository.name }}
         run: python export_static.py --out site
+
+      - name: Check what the cloud can do
+        # Writes cloud-check.json onto the site: can this machine get YouTube
+        # transcripts, and is Claude set up. Never fails the run.
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python cloud_check.py site || true
 
       - name: Commit the updated database
         # The database carries last_checked for every source. Without it each

@@ -49,6 +49,13 @@ def pages():
             continue
         out.append((f"/shelf/{key}", os.path.join("shelf", key, "index.html")))
     out.append(("/newsletters", os.path.join("newsletters", "index.html")))
+    # The Weekly reads: the latest edition at /reading, and every week at its
+    # own address so last week's list is still there next week.
+    import reading
+    out.append(("/reading", os.path.join("reading", "index.html")))
+    for monday in reading.editions():
+        out.append((f"/reading/{monday.isoformat()}",
+                    os.path.join("reading", monday.isoformat(), "index.html")))
     out.append(("/analysis", os.path.join("analysis", "index.html")))
 
     # One page per newsletter. Each carries its own Insights thread, which is
