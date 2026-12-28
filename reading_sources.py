@@ -99,6 +99,17 @@ REPAIRS = [
     # 403 on every page, every day.
     ("https://www.hdfcfund.com/learn/macros-markets-more/market-review", "disable"),
     ("https://www.hdfcfund.com/learn/macros-markets-more/market-review?utm_source=chatgpt.com", "disable"),
+    # Nothing comes back from these even over six months (checked 28 Dec 2026):
+    # SBI's CIO desk loads from a script, Fident's insights page has no letters.
+    ("https://www.sbimf.com/cio-desk", "disable"),
+    ("https://fident.in/insights/", "disable"),
+    ("https://fident.in", "disable"),
+    # Abakkus stopped its "Market Outlook" in Aug 2026; WWAS replaces it.
+    ("https://insights.abakkusinvest.com/", "disable"),
+    # Buoyant's Sep-Nov factsheets and Oct webinar summary were missed under
+    # the old filename rule; reach back once to collect them.
+    ("https://www.buoyantcap.com/our-factsheets/?bcembed=1", "backfill"),
+    ("https://www.buoyantcap.com", "backfill"),
     # A duplicate of the LIC source, with a tracking tag on the address.
     ("https://www.licmf.com/insights/market-update?utm_source=chatgpt.com", "disable"),
 ]
@@ -137,6 +148,14 @@ def _repair(db):
             # entry; only the factsheet one (include [Ff]actsheet) is repaired.
             if change == "disable":
                 conn.execute("UPDATE sources SET enabled = 0 WHERE value = ?", (url,))
+            elif change == "backfill":
+                # Forget the last poll, so the next one reaches back six months.
+                # Only while the source has nothing from Sep 2026 on: once the
+                # backfill has landed, this does nothing.
+                conn.execute(
+                    "UPDATE sources SET last_checked = NULL WHERE value = ? AND enabled = 1 "
+                    "AND NOT EXISTS (SELECT 1 FROM items i WHERE i.source_id = sources.id "
+                    "AND i.published_at >= '2026-09-01')", (url,))
             else:
                 conn.execute("UPDATE sources SET include_re = ?, exclude_re = ? "
                              "WHERE value = ? AND include_re LIKE '%actsheet%'",

@@ -643,6 +643,20 @@ def bucket_counts():
     return out
 
 
+# Collector kinds that bring in letters. A house is on the Newsletters tab only
+# while one of these still runs for it: the user asked for the tab to hold only
+# what is pulled automatically, so a house whose site cannot be read drops off.
+# Nothing is deleted - turning its source back on brings it back.
+LETTER_KINDS = ("newsletter_page", "newsletter_pattern", "wp_media", "page_pdfs",
+                "page_pdfs_rel", "listing_then_pdf", "pattern_get", "rss")
+_PULLED = (
+    "(i.canonical_url LIKE 'upload:%' OR EXISTS ("
+    " SELECT 1 FROM sources s2 JOIN funds f2 ON f2.id = s2.fund_id"
+    " WHERE s2.enabled = 1 AND s2.kind IN ("
+    + ",".join("'%s'" % k for k in LETTER_KINDS) + ")"
+    " AND COALESCE(NULLIF(f2.house, ''), f2.name) = COALESCE(NULLIF(f.house, ''), f.name)))")
+
+
 def query_newsletters_by_house(period=None, search=None, house=None):
     """Newsletters grouped by fund house rather than by month.
 
@@ -652,7 +666,7 @@ def query_newsletters_by_house(period=None, search=None, house=None):
     conn = connect()
     q = ("SELECT i.*, f.name AS fund_name, f.house, f.bucket "
          "FROM items i JOIN funds f ON f.id = i.fund_id "
-         "WHERE i.kind IN ('newsletter','document')")
+         "WHERE i.kind IN ('newsletter','document') AND " + _PULLED)
     args = []
     # A newsletter a house sent us in confidence is left out of the published
     # copy - not the file, not the title. Filtered here rather than removed,
@@ -717,8 +731,8 @@ def newsletter_houses():
     conn = connect()
     rows = conn.execute(
         "SELECT DISTINCT f.house FROM items i JOIN funds f ON f.id = i.fund_id "
-        "WHERE i.kind IN ('newsletter','document') AND f.house != '' "
-        "ORDER BY f.house").fetchall()
+        "WHERE i.kind IN ('newsletter','document') AND f.house != '' AND " + _PULLED +
+        " ORDER BY f.house").fetchall()
     conn.close()
     return [r["house"] for r in rows]
 
