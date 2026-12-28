@@ -44,7 +44,7 @@
       {% for key, label, _desc in cfg.BUCKETS %}
         {# The in-house shelf needs the running portal to stream from, so it is
            not part of the static build and must not be linked from it. #}
-        {% if not (cfg.STATIC_EXPORT and key == 'inhouse') %}
+        {% if key != 'knowledge' and not (cfg.STATIC_EXPORT and key == 'inhouse') %}
           <a href="{{ url_for('shelf', bucket=key) }}"
              class="{{ 'on' if request.endpoint == 'shelf' and bucket == key }}">{{ label }}</a>
         {% endif %}
@@ -53,6 +53,11 @@
          class="{{ 'on' if request.endpoint == 'newsletters' }}">Newsletters</a>
       <a href="{{ url_for('views.page') }}"
          title="Sector views, say vs hold, and every summary filed by manager">Manager views</a>
+      {# Knowledge Centre sits last, after the GCIA-specific tabs. #}
+      {% for key, label, _desc in cfg.BUCKETS if key == 'knowledge' %}
+        <a href="{{ url_for('shelf', bucket=key) }}"
+           class="{{ 'on' if request.endpoint == 'shelf' and bucket == key }}">{{ label }}</a>
+      {% endfor %}
       {% if not cfg.STATIC_EXPORT %}
         <a href="{{ url_for('upload_page') }}"
            class="{{ 'on' if request.endpoint in ('upload_page', 'upload_newsletter') }}">Upload</a>
