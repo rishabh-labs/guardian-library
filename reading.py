@@ -136,13 +136,21 @@ def this_week():
     return week_of(datetime.now(IST).date())
 
 
-def default_week(weeks):
-    """The edition the page opens on: the last finished week.
+# How many pieces the current week needs before the page opens on it.
+READY = 4
 
-    The team reads a week's list the following week, and on a Monday the
-    current week holds almost nothing yet. It stays one click away.
+
+def default_week(weeks, eds=None):
+    """The edition the page opens on.
+
+    The current week once it has a handful of pieces - a batch of month-end
+    letters arriving on a Monday is what the team wants to see that day.
+    Until then, the last finished week: on a Monday the new week usually
+    holds almost nothing, and it stays one click away.
     """
     current = this_week()
+    if eds and current in eds and sum(len(v) for v in eds[current].values()) >= READY:
+        return current
     done = [w for w in weeks if w < current]
     return max(done) if done else (max(weeks) if weeks else None)
 

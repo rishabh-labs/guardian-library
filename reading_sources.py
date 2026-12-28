@@ -28,8 +28,80 @@ import sys
 READING_BUCKET = "reading"
 
 LETTERS = {
-    # Filled from sources verified one by one; see the --check output.
+    # Each checked against the live site on 28 Dec 2026 with the real
+    # collectors. PDFs wherever the house publishes one - the team downloads,
+    # marks up and presents them. Houses that could not be read (HDFC, Kotak,
+    # SBI CIO desk, Mirae, UTI, PPFAS, Carnelian ...) are left out on purpose.
+    "Canara Robeco": [
+        ("page_pdfs", "https://www.canararobeco.com/documents/news-insights/market-outlook/",
+         "Canara Robeco market outlook", r"Outlook", r"Debt|Fixed", 1)],
+    "Nippon India": [
+        ("newsletter_pattern",
+         "https://mf.nipponindiaim.com/LearnAndInvest/WhatsNew/Equity-Market-Outlook-{mon}-{yyyy}.pdf",
+         "Nippon India equity market outlook")],
+    "Tata": [
+        ("page_pdfs", "https://www.tatamutualfund.com/expert-speak/equity-house-view",
+         "Tata MF equity house view", r"Equity(%20|\s|_|-)View", "", 1)],
+    "360 ONE": [
+        ("page_pdfs", "https://www.360.one/asset/perspective/",
+         "360 ONE Panorama", r"Panorama|Straight_to_8", "")],
+    "Buoyant": [
+        ("wp_media", "https://www.buoyantcap.com", "Buoyant CIO webinar summary",
+         r"Webinar", "", 1)],
+    "DSP": [
+        ("page_pdfs_rel",
+         "https://www.dspim.com/insights-and-downloads/literature-and-insights/market-insights/netra",
+         "DSP Netra", r"netra", "", 1)],
+    "Old Bridge": [
+        ("page_pdfs_rel", "https://www.oldbridgemf.com/insights.html",
+         "Old Bridge newsletter", r"Newsletter|Compass|Times", "")],
+    "Ambit": [
+        ("listing_then_pdf", "https://www.ambit.co/newsletter/", "Ambit newsletter",
+         "", r"Disclaimer|Disclosure")],
+    "Abakkus": [
+        ("listing_then_pdf", "https://insights.abakkusinvest.com/tag/wwas-library/rss/",
+         "Abakkus - What We Are Seeing", r"WWAS", "")],
+    "Aditya Birla Sun Life": [
+        ("pattern_get",
+         "https://mutualfund.adityabirlacapital.com/-/media/knowledgecenter/pdf/market-outlook---{month}-{yyyy}.pdf",
+         "ABSL market outlook")],
+    "ICICI Prudential": [
+        ("pattern_get",
+         "https://www.icicipruamc.com/blob/knowledgecentre/general-material/market-outlook/monthly/"
+         "Equity%20Market%20Outlook%20for%20{Mon}%20{yyyy}.pdf",
+         "ICICI Pru equity market outlook")],
+    "Axis": [
+        ("pattern_get", "https://www.axismf.com/efactsheet/{Mon}-{yyyy}/Innerpage/equity-market.html",
+         "Axis MF equity market commentary")],
+    "2Point2 Capital": [
+        ("rss", "https://2point2capital.com/blog/index.php/feed/", "2Point2 Capital letters")],
 }
+
+# One-off pieces with no month in their address, added once by hand.
+# (house, title, url, published) - published is the month it came out.
+MANUAL = [
+    ("Motilal Oswal", "Motilal Oswal 31st Annual Wealth Creation Study",
+     "https://www.motilaloswal.com/content/dam/mofsl-website-adobe/investor-relations/"
+     "wealth-creation/wc31.pdf", "2026-12-01T00:00:00+00:00"),
+]
+
+# Fixes to sources that were already in the library, found while checking.
+#   (url, change): change is "disable" or {"include_re": ...}
+REPAIRS = [
+    # Buoyant renamed its factsheet "Buoyant-Sep26-PMS.pdf" from Sep 2026.
+    ("https://www.buoyantcap.com/our-factsheets/?bcembed=1",
+     {"include_re": r"Buoyant-\w+\d\d-PMS\.pdf|[Ff]actsheet", "exclude_re": r"Offshore|Flyer|AIF"}),
+    ("https://www.buoyantcap.com",
+     {"include_re": r"Buoyant-\w+\d\d-PMS\.pdf|[Ff]actsheet", "exclude_re": r"Offshore|Flyer|AIF"}),
+    # Replaced by the entries above: the old addresses no longer give letters.
+    ("https://www.oldbridgecapital.com/newsletter", "disable"),
+    ("https://www.ambit.co", "disable"),
+    # 403 on every page, every day.
+    ("https://www.hdfcfund.com/learn/macros-markets-more/market-review", "disable"),
+    ("https://www.hdfcfund.com/learn/macros-markets-more/market-review?utm_source=chatgpt.com", "disable"),
+    # A duplicate of the LIC source, with a tracking tag on the address.
+    ("https://www.licmf.com/insights/market-update?utm_source=chatgpt.com", "disable"),
+]
 
 FEEDS = {
     "Value Research": (
@@ -57,6 +129,21 @@ def _fund_for(house, funds_by_house, kind_label):
                           category="Weekly reads", bucket=READING_BUCKET)
 
 
+def _repair(db):
+    conn = db.connect()
+    with conn:
+        for url, change in REPAIRS:
+            # Buoyant's wp_media source shares its address with the new webinar
+            # entry; only the factsheet one (include [Ff]actsheet) is repaired.
+            if change == "disable":
+                conn.execute("UPDATE sources SET enabled = 0 WHERE value = ?", (url,))
+            else:
+                conn.execute("UPDATE sources SET include_re = ?, exclude_re = ? "
+                             "WHERE value = ? AND include_re LIKE '%actsheet%'",
+                             (change["include_re"], change["exclude_re"], url))
+    conn.close()
+
+
 def apply():
     sys.path.insert(0, ".")
     import db
@@ -74,6 +161,13 @@ def apply():
                           e[4] if len(e) > 4 else "",
                           e[5] if len(e) > 5 else 0)
             n += 1
+    _repair(db)
+    for house, title, url, published in MANUAL:
+        fid = _fund_for(house, funds_by_house, "letters")
+        db.insert_items([{"fund_id": fid, "source_id": None, "kind": "document",
+                          "title": title, "url": url, "canonical_url": url,
+                          "thumbnail": "", "author": house, "summary": "",
+                          "published_at": published}])
     for name, (url, label, inc, exc) in FEEDS.items():
         fid = db.upsert_fund(name, house=name, category="Weekly reads",
                              bucket=READING_BUCKET)

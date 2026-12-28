@@ -360,7 +360,7 @@ def reading_page(week=None):
         if monday not in eds:
             abort(404)
     else:
-        monday = reading.default_week(weeks)
+        monday = reading.default_week(weeks, eds)
     ed = eds.get(monday, {"letters": [], "factsheets": [], "articles": []})
     ids = [r["id"] for part in ed.values() for r in part]
     i = weeks.index(monday) if monday in weeks else -1

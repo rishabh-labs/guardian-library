@@ -49,11 +49,30 @@ check("late Sunday night UTC is Monday morning in India",
                          exact_date=True), mon)
 check("no date at all -> when it arrived",
       reading.edition_of(None, "2026-12-23T08:00:00+00:00"), mon)
+_cur = reading.this_week()
+_prev = _cur - (mon - date(2026, 12, 14))
+check("a busy current week opens first",
+      reading.default_week([_cur, _prev], {_cur: {"letters": [1, 2, 3], "articles": [4], "factsheets": []},
+                                         _prev: {"letters": [1], "articles": [], "factsheets": []}}), _cur)
+check("a thin current week waits",
+      reading.default_week([_cur, _prev], {_cur: {"letters": [1], "articles": [], "factsheets": []},
+                                         _prev: {"letters": [1], "articles": [], "factsheets": []}}), _prev)
 check("label within a month", reading.label(mon), "21–27 Dec 2026")
 check("label across a year", reading.label(date(2026, 12, 28)), "28 Dec 2026 – 3 Jan 2027")
 check("opens on the last finished week",
       reading.default_week([reading.this_week(), reading.this_week() - (mon - date(2026, 12, 14))]),
       reading.this_week() - (mon - date(2026, 12, 14)))
+
+print("\nreading the month out of a letter's filename")
+from collectors.newsletters import period_from_text  # noqa: E402
+from collectors.letters import loose_period, _month_name  # noqa: E402
+for text, want in [("Panorama_Nov26.pdf", "2026-11"), ("Webinar_Summary_Oct-2026.pdf", "2026-10"),
+                   ("Equity%20View%20-%20Oct%202026.pdf", "2026-10"), ("Buoyant-Sep26-PMS.pdf", "2026-09"),
+                   ("Market Outlook - June 2026", "2026-06"), ("JUL 27, 2026", None),
+                   ("summary of the decade", None)]:
+    check(f"period of {text!r}", period_from_text(text), want)
+check("a month run into the word before it", loose_period("dspnetra-5thnov26.pdf"), "2026-11")
+check("month name", _month_name("2026-09"), "September 2026")
 
 print("\nthe page")
 db.init()

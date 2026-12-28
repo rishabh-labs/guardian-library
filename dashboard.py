@@ -180,10 +180,7 @@ def reads_preview(limit=6):
         return None
     weeks = sorted(eds, reverse=True)
     cur = reading.this_week()
-    # A week that has only just begun has one or two pieces; until it has a
-    # handful, last week's full list is the more useful thing to show.
-    n_cur = sum(len(v) for v in eds.get(cur, {}).values())
-    monday = cur if n_cur >= 4 else reading.default_week(weeks)
+    monday = reading.default_week(weeks, eds)   # the same week the reads page opens on
     ed = eds.get(monday) or {"letters": [], "articles": [], "factsheets": []}
     picks = (ed["letters"] + ed["articles"])[:limit]
     return {"monday": monday, "label": reading.label(monday), "is_current": monday == cur,

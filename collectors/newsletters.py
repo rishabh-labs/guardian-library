@@ -15,7 +15,7 @@ import logging
 import re
 from datetime import datetime, timezone
 from html import unescape as html_unescape
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 from bs4 import BeautifulSoup
 from dateutil import parser as dateparser
@@ -37,10 +37,12 @@ MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
 
 # "June 2026", "june-2026", "June, 2026" - a full year, any separator.
 PERIOD_WORD_FULL = re.compile(
-    rf"\b({MONTH_RE})[\s\-_/,]*((?:19|20)\d{{2}})\b", re.I)
+    rf"(?<![A-Za-z])({MONTH_RE})[\s\-_/,]*((?:19|20)\d{{2}})\b", re.I)
 # "jun-26", "aug_26", "april26" - a two-digit year, but NEVER across a space.
 # Allowing a space here read the day out of "JUL 27, 2026" as the year 2027.
-PERIOD_WORD_SHORT = re.compile(rf"\b({MONTH_RE})[\-_]?(\d{{2}})\b", re.I)
+# A letter, not \b, before the month: "\b" treats "_" as part of a word, so
+# "Panorama_Nov26" and "Webinar_Summary_Oct-2026" were read as having no month.
+PERIOD_WORD_SHORT = re.compile(rf"(?<![A-Za-z])({MONTH_RE})[\-_]?(\d{{2}})(?!\d)", re.I)
 # "2026-06", "2026_06"
 PERIOD_ISO = re.compile(r"\b((?:19|20)\d{2})[\-_/](0[1-9]|1[0-2])\b")
 # "20260630", "202606" - compact stamps used in factsheet filenames.
@@ -81,6 +83,9 @@ def period_from_text(text):
     """Return 'YYYY-MM' or None."""
     if not text:
         return None
+    # Filenames straight from a link: "Equity%20View%20-%20Oct%202026".
+    if "%" in text:
+        text = unquote(text)
 
     # Full four-digit years first - they are unambiguous.
     m = PERIOD_WORD_FULL.search(text)

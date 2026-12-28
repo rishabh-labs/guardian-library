@@ -7,7 +7,7 @@ from dateutil import parser as dateparser
 
 import config
 import db
-from . import news, newsletters, podcasts, watch, youtube
+from . import letters, news, newsletters, podcasts, watch, youtube
 
 log = logging.getLogger("collectors")
 
@@ -25,6 +25,12 @@ REGISTRY = {
                         "Every PDF a page references"),
     "rss":             (news.collect_rss,         "RSS feed"),
     "reading_feed":    (news.collect_reading_feed, "Weekly reads feed"),
+    "page_pdfs_rel":   (letters.collect_page_pdfs_rel,
+                        "PDFs on a page, relative links too"),
+    "listing_then_pdf": (letters.collect_listing_then_pdf,
+                        "Letter posts, each opened for its PDF"),
+    "pattern_get":     (letters.collect_pattern_get,
+                        "Monthly PDF at a predictable address"),
     "podcast_feed":    (podcasts.collect_show_feed, "Podcast feed"),
     "page_watch":      (watch.collect_page,       "Website watch"),
     # Kept so existing rows still resolve, but no longer created by the
