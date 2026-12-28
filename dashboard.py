@@ -140,12 +140,14 @@ def sector_pulse(days=60, top=9):
 
 
 def latest_videos(n=8):
-    """The newest manager videos, as the shelves would show them."""
+    """The newest videos from the Strategies shelf - the funds GCIA is
+    invested in - as that shelf would show them. Knowledge Centre videos
+    stay on their own shelf."""
     return db.query_items(kind=["video", "podcast"], include_promo=False,
                           min_duration=config.MIN_VIDEO_SECONDS,
                           english_only=config.ENGLISH_ONLY,
                           manager_only=config.MANAGER_ONLY,
-                          bucket=SHELVES, limit=n)
+                          bucket=config.SHELF_MEMBERS["strategies"], limit=n)
 
 
 def counts():
