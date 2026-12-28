@@ -178,15 +178,21 @@ def _gemini_models():
     return ([first] if first else []) + [m for m in GEMINI_MODELS if m != first]
 
 
-def fetch_via_gemini(url, duration_secs=None):
-    """A transcript from Gemini, shaped like fetch()'s result."""
+def gemini_generate(parts, json_reply=False, max_tokens=65536):
+    """(text, model) from Gemini for these request parts.
+
+    Shared by the transcript fallback and the summary provider. A model name
+    the API does not offer is skipped; running out of the free allowance
+    raises Blocked so the run stops and the rest wait for the next run.
+    """
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not key:
         raise TranscriptError("GEMINI_API_KEY is not set")
     import requests
-    body = {"contents": [{"parts": [{"text": GEMINI_PROMPT},
-                                    {"file_data": {"file_uri": url}}]}],
-            "generationConfig": {"maxOutputTokens": 65536}}
+    gen = {"maxOutputTokens": max_tokens}
+    if json_reply:
+        gen["responseMimeType"] = "application/json"
+    body = {"contents": [{"parts": parts}], "generationConfig": gen}
     last = None
     for model in _gemini_models():
         try:
@@ -199,7 +205,7 @@ def fetch_via_gemini(url, duration_secs=None):
             last = f"{model}: not offered"
             continue
         if r.status_code == 429:
-            raise Blocked("Gemini's free allowance is used up for today - "
+            raise Blocked("Gemini's free allowance is used up for now - "
                           "the rest are picked up on the next run.")
         if r.status_code >= 400:
             # The body is Google's error message; it never contains the key.
@@ -212,15 +218,22 @@ def fetch_via_gemini(url, duration_secs=None):
         if not text:
             last = f"{model}: empty answer ({cand.get('finishReason')})"
             continue
-        stamps = [int(h or 0) * 3600 + int(m) * 60 + int(sec)
-                  for h, m, sec in _STAMP.findall(text)]
-        end = max(stamps) if stamps else 0
-        coverage = min(1.0, end / float(duration_secs)) if duration_secs and end else 0.0
-        chosen = {"text": text, "chars": len(text), "bytes": len(text.encode("utf-8")),
-                  "last_caption_secs": end, "coverage": round(coverage, 4),
-                  "lang": "", "generated": True, "via": f"gemini:{model}"}
-        return {"chosen": chosen, "tracks": [chosen], "offered": 1}
-    raise TranscriptError(f"Gemini gave no transcript ({last})")
+        return text, model
+    raise TranscriptError(f"Gemini gave no answer ({last})")
+
+
+def fetch_via_gemini(url, duration_secs=None):
+    """A transcript from Gemini, shaped like fetch()'s result."""
+    text, model = gemini_generate([{"text": GEMINI_PROMPT},
+                                   {"file_data": {"file_uri": url}}])
+    stamps = [int(h or 0) * 3600 + int(m) * 60 + int(sec)
+              for h, m, sec in _STAMP.findall(text)]
+    end = max(stamps) if stamps else 0
+    coverage = min(1.0, end / float(duration_secs)) if duration_secs and end else 0.0
+    chosen = {"text": text, "chars": len(text), "bytes": len(text.encode("utf-8")),
+              "last_caption_secs": end, "coverage": round(coverage, 4),
+              "lang": "", "generated": True, "via": f"gemini:{model}"}
+    return {"chosen": chosen, "tracks": [chosen], "offered": 1}
 
 
 def fetch(url, duration_secs=None, max_tracks=3):
