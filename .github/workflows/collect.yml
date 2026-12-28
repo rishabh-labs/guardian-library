@@ -70,21 +70,25 @@ jobs:
         run: python import_inbox.py
 
       - name: Summarise the new manager videos
-        # The same summaries the laptop makes, made here instead, so they keep
-        # coming with the laptop switched off. Runs on the Claude subscription
-        # through a token the owner adds as a repository secret (created with
-        # `claude setup-token`). Capped per run to keep the daily use small, and
-        # never allowed to fail the run: YouTube may refuse transcripts to
-        # cloud machines, and then the site is still built from what we have.
+        # Every video collected above is summarised here, in the cloud, so
+        # nothing depends on a laptop being on. Two repository secrets:
+        #   CLAUDE_CODE_OAUTH_TOKEN - Claude writes the summary, on the owner's
+        #     subscription (token from `claude setup-token`);
+        #   GEMINI_API_KEY - the transcript. YouTube refuses transcripts to
+        #     cloud machines; Gemini reads the video from its link instead.
+        #     Free tier: 8 hours of video a day, so each shelf is capped at 6
+        #     videos a run; anything left over is picked up the next morning.
+        # Never allowed to fail the run: the site is built from what we have.
         if: env.HAS_CLAUDE == 'true'
-        timeout-minutes: 45
+        timeout-minutes: 90
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANALYSIS_PROVIDER: claude_code
         run: |
           npm install -g @anthropic-ai/claude-code
-          python summarise_videos.py --shelf strategies --days 10 --limit 10 || echo "summaries stopped early"
-          python summarise_videos.py --shelf knowledge --days 10 --limit 10 || echo "summaries stopped early"
+          python summarise_videos.py --shelf strategies --days 10 --limit 6 || echo "summaries stopped early"
+          python summarise_videos.py --shelf knowledge --days 10 --limit 6 || echo "summaries stopped early"
 
       - name: Build the static site
         # A project site lives under /<repo>/, so every link needs that prefix.
@@ -97,6 +101,7 @@ jobs:
         # transcripts, and is Claude set up. Never fails the run.
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python cloud_check.py site || true
 
       - name: Commit the updated database

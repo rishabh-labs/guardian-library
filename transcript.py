@@ -20,6 +20,7 @@ because the captions themselves stop early - then says so on the page rather
 than passing for complete.
 """
 import logging
+import os
 import re
 
 import config
@@ -151,7 +152,89 @@ def choose(tracks):
     )[0]
 
 
+# ---------------------------------------------------------------- Gemini
+# YouTube refuses transcripts to cloud machines, which is where the daily run
+# lives. Gemini reads a public YouTube video from its link on Google's side,
+# so it is not blocked, and the free tier covers 8 hours of video a day - more
+# than the library adds. Used only when YouTube says no (or the video has no
+# captions), and only when GEMINI_API_KEY is set; the summary itself is still
+# written by Claude from this transcript.
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+# Tried in order; a name the API does not offer is skipped. GEMINI_MODEL in
+# the environment goes first.
+GEMINI_MODELS = ["gemini-helium", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-2.5-flash"]
+GEMINI_PROMPT = (
+    "Transcribe everything that is said in this video, word for word, in the "
+    "language it is spoken in. Start a new paragraph whenever the speaker "
+    "changes or roughly every minute, and begin every paragraph with its "
+    "timestamp as [mm:ss] (or [h:mm:ss] past an hour). Name the speaker at the "
+    "start of a paragraph when it is clear who is talking. Output only the "
+    "transcript - no summary, no commentary - and keep going to the very end.")
+_STAMP = re.compile(r"\[(?:(\d+):)?(\d{1,2}):(\d{2})\]")
+
+
+def _gemini_models():
+    first = os.environ.get("GEMINI_MODEL", "").strip()
+    return ([first] if first else []) + [m for m in GEMINI_MODELS if m != first]
+
+
+def fetch_via_gemini(url, duration_secs=None):
+    """A transcript from Gemini, shaped like fetch()'s result."""
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise TranscriptError("GEMINI_API_KEY is not set")
+    import requests
+    body = {"contents": [{"parts": [{"text": GEMINI_PROMPT},
+                                    {"file_data": {"file_uri": url}}]}],
+            "generationConfig": {"maxOutputTokens": 65536}}
+    last = None
+    for model in _gemini_models():
+        try:
+            r = requests.post(GEMINI_URL.format(model=model), json=body, timeout=900,
+                              headers={"x-goog-api-key": key})
+        except requests.RequestException as exc:
+            last = f"{type(exc).__name__}"
+            continue
+        if r.status_code == 404:          # no such model name: try the next
+            last = f"{model}: not offered"
+            continue
+        if r.status_code == 429:
+            raise Blocked("Gemini's free allowance is used up for today - "
+                          "the rest are picked up on the next run.")
+        if r.status_code >= 400:
+            # The body is Google's error message; it never contains the key.
+            last = f"{model}: HTTP {r.status_code} {r.text[:200]}"
+            continue
+        data = r.json()
+        cand = (data.get("candidates") or [{}])[0]
+        text = "".join(p.get("text", "") for p in
+                       (cand.get("content") or {}).get("parts", [])).strip()
+        if not text:
+            last = f"{model}: empty answer ({cand.get('finishReason')})"
+            continue
+        stamps = [int(h or 0) * 3600 + int(m) * 60 + int(sec)
+                  for h, m, sec in _STAMP.findall(text)]
+        end = max(stamps) if stamps else 0
+        coverage = min(1.0, end / float(duration_secs)) if duration_secs and end else 0.0
+        chosen = {"text": text, "chars": len(text), "bytes": len(text.encode("utf-8")),
+                  "last_caption_secs": end, "coverage": round(coverage, 4),
+                  "lang": "", "generated": True, "via": f"gemini:{model}"}
+        return {"chosen": chosen, "tracks": [chosen], "offered": 1}
+    raise TranscriptError(f"Gemini gave no transcript ({last})")
+
+
 def fetch(url, duration_secs=None, max_tracks=3):
+    """The best transcript for this video: YouTube's own, else Gemini's."""
+    try:
+        return fetch_youtube(url, duration_secs, max_tracks)
+    except (Blocked, NoCaptions) as exc:
+        if not os.environ.get("GEMINI_API_KEY", "").strip():
+            raise
+        log.info("YouTube gave no transcript (%s); asking Gemini", type(exc).__name__)
+        return fetch_via_gemini(url, duration_secs)
+
+
+def fetch_youtube(url, duration_secs=None, max_tracks=3):
     """The best transcript YouTube will give for this video, measured.
 
     Tracks are tried in the order rank_candidates puts them and the walk stops

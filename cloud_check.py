@@ -24,12 +24,13 @@ def main(out_dir):
         "ORDER BY published_at DESC LIMIT 1").fetchone()
     conn.close()
     result = {"checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-              "claude_token_set": bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))}
+              "claude_token_set": bool(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")),
+              "gemini_key_set": bool(os.environ.get("GEMINI_API_KEY"))}
     if row is None:
         result["youtube_transcripts"] = "no video to test with"
     else:
         try:
-            got = tr.fetch(row["url"], row["duration_secs"], max_tracks=1)
+            got = tr.fetch_youtube(row["url"], row["duration_secs"], max_tracks=1)
             result["youtube_transcripts"] = "ok"
             result["chars"] = len(got["chosen"]["text"])
         except tr.Blocked as exc:
